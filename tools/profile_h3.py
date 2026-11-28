@@ -110,12 +110,15 @@ def _inject_profiler(api: dict, backend: str, profile_output: Path) -> str:
     return new_id
 
 
-def _ws_collector(prompt_id, durations, order, done_evt, state, timeout):
-    """Background thread: record per-node wall time from the ComfyUI WebSocket."""
+def _ws_collector(prompt_id, client_id, durations, order, done_evt, state, timeout):
+    """Background thread: record per-node wall time from the ComfyUI WebSocket.
+
+    Must connect with the SAME client_id used to submit, because ComfyUI sends
+    ``executing`` messages only to that client (execution.add_message).
+    """
 
     async def run():
         import aiohttp
-        client_id = str(uuid.uuid4())
         try:
             async with aiohttp.ClientSession() as sess:
                 async with sess.ws_connect(f"{_WS}?clientId={client_id}", timeout=30) as ws:
@@ -240,12 +243,13 @@ def main() -> None:
     state = {"durations": durations, "node_class": {n: d.get("class_type") for n, d in api.items()}}
     done_evt = threading.Event()
     # submit first so the collector knows the prompt_id, then start it
-    submitted = _post(BASE + "/prompt", {"prompt": api, "client_id": "profile-h3"})
+    client_id = "profile-h3"
+    submitted = _post(BASE + "/prompt", {"prompt": api, "client_id": client_id})
     prompt_id = submitted["prompt_id"]
     state["prompt_id"] = prompt_id
     print(f"[profile] submitted prompt_id={prompt_id}", flush=True)
     collector = threading.Thread(
-        target=_ws_collector, args=(prompt_id, durations, order, done_evt, state, args.timeout),
+        target=_ws_collector, args=(prompt_id, client_id, durations, order, done_evt, state, args.timeout),
         daemon=True,
     )
     collector.start()

@@ -28,23 +28,28 @@ def _is_cuda(obj) -> bool:
 
 
 class _StageTimer:
-    """Context manager accumulating elapsed seconds into a target bucket."""
+    """Context manager accumulating elapsed seconds into a target bucket.
 
-    def __init__(self, sink: dict, key: str, use_cuda: bool):
+    Records both CUDA-event time (device-accurate) and perf_counter wall time so
+    a diagnostic run can reveal stream/graph-capture discrepancies (event time
+    collapses to ~0 while CPU wall stays real, or vice versa).
+    """
+
+    def __init__(self, sink: dict, key: str, use_cuda: bool, pc_sink: dict | None = None):
         self.sink = sink
         self.key = key
         self.use_cuda = use_cuda
+        self.pc_sink = pc_sink if pc_sink is not None else sink
         self._start = None
         self._end = None
         self._cpu0 = 0.0
 
     def __enter__(self):
+        self._cpu0 = time.perf_counter()
         if self.use_cuda:
             self._start = torch.cuda.Event(enable_timing=True)
             self._end = torch.cuda.Event(enable_timing=True)
             self._start.record()
-        else:
-            self._cpu0 = time.perf_counter()
         return self
 
     def __exit__(self, *exc):
@@ -55,6 +60,8 @@ class _StageTimer:
         else:
             elapsed = time.perf_counter() - self._cpu0
         self.sink[self.key] = self.sink.get(self.key, 0.0) + elapsed
+        pc = time.perf_counter() - self._cpu0
+        self.pc_sink[self.key] = self.pc_sink.get(self.key, 0.0) + pc
         return False
 
 
@@ -68,7 +75,9 @@ class StageProfiler:
     def __init__(self, output_path: str | os.PathLike | None = None):
         self.output_path = Path(output_path) if output_path else None
         self.totals = {"attn_s": 0.0, "linear_offload_s": 0.0, "norm_adaln_s": 0.0}
+        self.pc_totals = {"attn_s": 0.0, "linear_offload_s": 0.0, "norm_adaln_s": 0.0}
         self.dit_sampling_s = 0.0
+        self.pc_dit_sampling_s = 0.0
         self.step_count = 0
         self.block_count = 0
         self._installed = 0
@@ -89,6 +98,7 @@ class StageProfiler:
         for block in blocks:
             self._wrap_module(block, "attn", "attn_s")
             self._wrap_module(block, "mlp", "linear_offload_s")
+            self._wrap_module(block, "adaln_proj", "norm_adaln_s")
             self._wrap_block(block)
             self._installed += 1
         self.block_count = len(blocks)
@@ -98,14 +108,15 @@ class StageProfiler:
         sub = getattr(block, attr, None)
         if sub is None or getattr(sub, "_collab_profiled", False):
             return
-        use_cuda = _module_uses_cuda(sub)
         profiler = self
 
-        # Preserve the original bound forward and route module.__call__ through it.
+        # Decide CUDA vs CPU timing at CALL time from the actual input tensor:
+        # H3 offloads params to CPU (20.97 GB > VRAM), so install-time param
+        # device is unreliable. The compute tensors are always on the GPU.
         sub._collab_profiled = True
         sub._collab_orig_forward = sub.forward
         sub.forward = types.MethodType(
-            lambda module, *a, **k: _timed_module_call(profiler, bucket, use_cuda, module, a, k),
+            lambda module, *a, **k: _timed_module_call(profiler, bucket, module, a, k),
             sub,
         )
 
@@ -114,7 +125,6 @@ class StageProfiler:
             return
         block._collab_block_profiled = True
         block._collab_orig_forward = block.forward
-        use_cuda = _module_uses_cuda(block)
         profiler = self
 
         def block_forward(module, *args, **kwargs):
@@ -124,7 +134,8 @@ class StageProfiler:
                 options = args[4]
             step = _read_step(options)
             sink = profiler._step_sink(step)
-            use_cuda_local = use_cuda
+            x = args[0] if args else None
+            use_cuda_local = bool(isinstance(x, torch.Tensor) and x.is_cuda)
             t0 = time.perf_counter()
             start_evt = end_evt = None
             if use_cuda_local:
@@ -138,7 +149,9 @@ class StageProfiler:
                 elapsed = start_evt.elapsed_time(end_evt) / 1000.0
             else:
                 elapsed = time.perf_counter() - t0
+            pc = time.perf_counter() - t0
             profiler.dit_sampling_s += elapsed
+            profiler.pc_dit_sampling_s += pc
             sink["block_s"] = sink.get("block_s", 0.0) + elapsed
             sink["calls"] = sink.get("calls", 0) + 1
             return out
@@ -157,6 +170,10 @@ class StageProfiler:
             "linear_offload_s": self.totals["linear_offload_s"],
             "norm_adaln_s": self.totals["norm_adaln_s"],
             "dit_sampling_s": self.dit_sampling_s,
+            "pc_attn_s": self.pc_totals["attn_s"],
+            "pc_linear_offload_s": self.pc_totals["linear_offload_s"],
+            "pc_norm_adaln_s": self.pc_totals["norm_adaln_s"],
+            "pc_dit_sampling_s": self.pc_dit_sampling_s,
             "blocks": self.block_count,
             "steps": getattr(self, "_steps", {}),
             "stage_timings_s": {
@@ -183,9 +200,20 @@ def _orig_call(module, *args, **kwargs):
     return module._collab_orig_forward(*args, **kwargs)
 
 
-def _timed_module_call(profiler, bucket, use_cuda, module, args, kwargs):
-    with _StageTimer(profiler.totals, bucket, use_cuda):
+def _timed_module_call(profiler, bucket, module, args, kwargs):
+    use_cuda = _first_tensor_is_cuda(args, kwargs) or torch.cuda.is_available()
+    with _StageTimer(profiler.totals, bucket, use_cuda, pc_sink=profiler.pc_totals):
         return module._collab_orig_forward(*args, **kwargs)
+
+
+def _first_tensor_is_cuda(args, kwargs) -> bool:
+    for value in args:
+        if isinstance(value, torch.Tensor):
+            return value.is_cuda
+    for value in kwargs.values():
+        if isinstance(value, torch.Tensor):
+            return value.is_cuda
+    return False
 
 
 def _module_uses_cuda(module) -> bool:
