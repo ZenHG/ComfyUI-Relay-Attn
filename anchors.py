@@ -97,8 +97,9 @@ class AnchorCapture:
     def _record(self, step: int, x, out, sigma: float):
         rec = {"step": step, "sigma": sigma, "input": _clone_cpu(x), "output": _clone_cpu(out)}
         model = getattr(self, "_model", None)
-        if model is not None:
-            sink = model.model_options.get("canonical_block_sparse_runtime")
+        options = getattr(model, "model_options", None) if model is not None else None
+        if options is not None:
+            sink = options.get("canonical_block_sparse_runtime")
             if sink is not None:
                 rec["telemetry"] = {"total": sink.total, "exact": sink.exact,
                                     "approximate": sink.approximate, "fallback": sink.fallback,
