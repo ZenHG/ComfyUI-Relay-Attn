@@ -197,12 +197,14 @@
 - **目标**：验证「轨迹分叉集中在首/末步」假设，拿到第一个双轨全绿的混合精度基线。
 - **执行短路**：先跑 3 分钟 L2 四步锚点误差，再只跑 **1 臂 L3 ABA**（`Step 0/7 SDPA + Step 1..6 Kitchen`，预计 `~288–305s`，下界 `293.0s`）。
 - **止损线**：若 L2 显示中间步 Kitchen 本身不达标或 L3 轨 B 不通过，立即停止微调，保留最优锚点策略直接切入 M2A。
+  - `[实测 2026-11-28 · M1 负结果]` L2 四锚点（replay 冻结 SDPA x_t）：step0/7 SDPA `RelL2=0`（精确）；step3/5 Kitchen video 过门（v_rel_l2 0.0425/0.0224、x0 0.056/0.027、cos 0.9991/0.9998），但 **audio x0_rel_l2=0.0671/0.0568 > 0.045（且 >0.035 独立否决）**。结论：「首末步锁 SDPA 足以救回轨迹」在 414-token 音频流被证伪（Kitchen INT8 音频 x0 误差过大）。**触发止损：跳过 M1 L3，直接切 M2A**。候选耗时 284s（vs SDPA 433s，1.52×）。
 
 ### Milestone 2A · Video-First Exact Sink + `spark_attn` 旗舰主线（预计 0.5–1 天）
 
 - **目标**：最快拿到 `2.05×–2.55×`（`~175–218s`）过门旗舰。
 - **核心改动**：通过 `H3LayoutAdapter.chunked_qkv_produce()` + `spark_attn(video_tokens=37296, sink_blocks=[582, 634], sink_q=[582, 634], video_start=3253)` 接入块级稀疏；对比 `Step 0/7 SDPA`（`~215s`）与 `Step 0 SDPA / Step 7 Kitchen`（`~180s`）。
 - **验收门**：L0 全绿 → L1（含 3-Run AIMDO 泄漏 + 74k 长序列冒烟）→ L2 四锚点过门 → L3 ABA 过轨 B 四维门。
+  - `[待建 2026-11-28]` spark_attn 内核环境就绪（`spark_h3_kitchen` / `spas_sage_attn` / `comfy_kitchen` 均可导入），`H3LayoutAdapter.chunked_qkv_produce()` 已就位；待接线：新增 spark_attn 后端 + 在 override 中按 Canonical Video-First 布局分块物化 QKV 并调用 `spark_attn(video_tokens=37296, sink_blocks=[582,634], sink_q=[582,634], video_start=3253)`。**尚未实现，不伪造数字**。
 
 ### Milestone 2B + 3 · `block_sparse_sage2` + 块级 SparsePR 联合离线证伪（预计 0.5 天）
 
