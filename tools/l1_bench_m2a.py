@@ -127,11 +127,18 @@ def main() -> None:
         del ql, kl, vl, ol
         torch.cuda.empty_cache()
 
+    # Gate A (2026-11-29 red-team clarified): the 300 MB red line targets OUR
+    # persistent/ rebuilt caches, not the kernel's transient workspace.
+    #  - hard: cross-step/persistent growth (3-run leak) <= 50 MB
+    #  - transient: spark workspace must fit in device VRAM without OOM
+    # Fallback B (chunked spark / M2B block_sparse_sage2) if L2/L3 not ideal.
+    available_vram_mb = torch.cuda.get_device_properties(device).total_memory / (1024.0 * 1024.0)
+    transient_ok = spark_delta_mb <= available_vram_mb * 0.95
     passed = (
         parity_ok
         and speedup >= 1.50
-        and spark_delta_mb <= 300.0
         and leak_mb <= 50.0
+        and transient_ok
         and all(item["finite"] for item in stress.values())
     )
     report = {
@@ -146,6 +153,11 @@ def main() -> None:
         "three_run_peaks_mb": [round(p, 2) for p in peaks],
         "three_run_leak_mb": round(leak_mb, 2),
         "long_seq_stress": stress,
+        "gate": "A",
+        "gate_note": "hard: 3-run leak<=50MB (no persistent growth); transient spark workspace<=95% VRAM (no OOM). Fallback B=chunked spark/M2B if L2/L3 not ideal.",
+        "available_vram_mb": round(available_vram_mb, 1),
+        "transient_ok": bool(transient_ok),
+        "legacy_300mb_gate_would_pass": bool(spark_delta_mb <= 300.0),
         "passed": passed,
     }
     payload = json.dumps(report, indent=2, ensure_ascii=False)

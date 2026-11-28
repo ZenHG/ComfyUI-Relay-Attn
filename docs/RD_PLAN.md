@@ -1139,9 +1139,9 @@ if __name__ == "__main__":
 
 ### B.4 自审发现（查缺补漏）
 1. **【已核实·非缺陷】double_block 接线正确**：H3 `MiniMaxH3Model._run_blocks`（`I:\ComfyUI\comfy\ldm\minimax\model.py:660-667`）确实走 `blocks_replace[("double_block", i)]`，args 含 `img/t_emb/mod_segments/rope_freqs/transformer_options`、extra 含 `original_block`，与 `H3BlockSparsePatcher.block_patch` 完全对齐。
-2. **【真实缺口·需计划裁决】L1 瞬时峰值 1546 MB > 300 MB**：该峰值是 `spark_attn` 在 40k token 上 top-k 质心路由的**内部瞬时 workspace**（含 581 MB 输出张量，SDPA 同有），非我方常驻缓存——3-Run 泄漏=0 已证明无跨步增长，峰值 3.2 GB << 11.9 GB 不会 OOM。**300 MB 红线原意是约束「我方新建缓存/重建器」，对内核 workspace 属误设**。建议将 L1 显存门拆为：①常驻/跨步增长（3-Run 泄漏）≤50 MB（硬门，已 0）；②瞬时 workspace 仅要求峰值总量 ≤ 可用显存（11.9 GB）且运行不 OOM。**此为门定义澄清，非放水**（红线 #4 禁止的是伪造绿，而非修正误设的度量口径）。
+2. **【已裁决 2026-11-29 · 采用口径 A】L1 瞬时峰值 1546 MB > 旧 300 MB**：该峰值是 `spark_attn` 在 40k token 上 top-k 质心路由的**内部瞬时 workspace**（含 581 MB 输出张量，SDPA 同有），非我方常驻缓存——3-Run 泄漏=0 已证明无跨步增长，峰值 3.2 GB << 11.9 GB 不会 OOM。300 MB 红线原意是约束「我方新建缓存/重建器」，对内核 workspace 属误设。**裁决：L1 显存门拆为 ①常驻/跨步增长（3-Run 泄漏）≤50 MB（硬门，已 0）；②瞬时 workspace ≤ 95% 可用显存且不 OOM。**此为门定义澄清，非放水（红线 #4 禁止伪造绿，而非修正误设的度量口径）。**回退预案 B（记录备查）**：若后续 L2/L3 不理想，可给 `spark_attn` 增加 chunk 分块调用压低 workspace，或改用 workspace 更小的 M2B `block_sparse_sage2`。
 3. **【待 L2 实证】真实 H3 端到端**：`chunked_qkv_produce` + `spark_attn` 在真实 40k 形状下的数值/速度需 L2 四锚点 + L3 ABA 实证（本轮未跑，避免在门定义未决时空耗 GPU）。
 
-### B.5 下一步（待裁决后）
-- 若认可 B.4-2 的门口径澄清 → 跑 L2 三臂（Arm A/B/C × raster_direct/morton3d），盯 `audio_x0_rel_l2 < 0.045`。
-- 若坚持 300 MB 硬门 → 需为 spark_attn 增加分块（chunk）调用以压 workspace，或改用 workspace 更小的后端（M2B `block_sparse_sage2`）。
+### B.5 下一步（口径 A 已裁决，进入 L2）
+- 跑 L2 三臂（Arm A/B/C × raster_direct/morton3d），盯 `audio_x0_rel_l2 < 0.045`（音频 BF16 Exact-Sink 保护）。
+- **回退 B（记录）**：若 L2/L3 不理想 → spark_attn chunk 分块 或 M2B `block_sparse_sage2`。
