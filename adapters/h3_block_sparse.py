@@ -9,6 +9,7 @@ keeping ``core/`` strictly model-agnostic and zero-sync on the hot path.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Callable
 
 import torch
@@ -38,10 +39,20 @@ except ImportError:  # standalone source-tree tests
 
 BLOCK_SPARSE_RUNTIME_KEY = "canonical_block_sparse_runtime"
 
+def _force_comfy_rope() -> bool:
+    """Diagnostic toggle: runs/.m2a_force_comfy_rope forces the comfy rms_rope fallback."""
+    try:
+        return (Path(__file__).resolve().parents[1] / "runs" / ".m2a_force_comfy_rope").exists()
+    except Exception:
+        return False
+
+
 def _make_h3_rms_rope_fn(device: torch.device) -> Callable[..., None] | None:
     """Return a zero-copy fused RMSNorm + split-half RoPE callable for chunked QKV production."""
     # Prefer spark_h3_kitchen's direct-to-destination C++ kernel (writes straight into q/k slices).
     try:
+        if _force_comfy_rope():
+            raise ImportError("forced comfy rope")
         import comfy.model_management as _mm
         from spark_h3_kitchen.backends import cuda as _sk_cuda
 
