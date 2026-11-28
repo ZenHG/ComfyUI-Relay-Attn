@@ -518,7 +518,7 @@ class H3BlockSparsePatcher:
                 f"[M2A-CMP] q={tuple(q.shape)}/{q.dtype} contig={q.is_contiguous()} "
                 f"vtok={packed.video_tokens} vstart={packed.video_start} grid={packed.grid} "
                 f"pos_dtype={packed.video_positions.dtype} topk={controller.config.topk_ratio} "
-                f"reblock={controller.reblock_enabled} reweight={controller.reweight_enabled}",
+                f"reblock={controller.reblock_enabled} reweight={controller.reweight_enabled} rms_rope={rms_rope is not None}",
                 flush=True,
             )
         try:
