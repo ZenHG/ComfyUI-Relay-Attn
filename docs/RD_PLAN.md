@@ -185,9 +185,11 @@
   - [x] 落盘 `RD_PLAN.md v2.0` 并在 Wiki 挂入口。
   - [x] 落地 `core/contracts.py`、`adapters/h3_layout.py` 与 `tests/test_canonical_alignment.py`（Canonical Video-First + 3D Morton + 分块 QKV Producer + AST 零同步门禁）。
   - [x] 使用 `set_model_unet_function_wrapper` 重构 `runtime.py` `StepTracker`（每步 1 次 `sigma` 读取，block 内零 `.item()`）；修复 `nodes.py` `cache_mode="none"` 回退双算与残差泄漏；`backends.py` 加 `pause_malloc_graph()`；`residual.py` 移除 `.unique()`。
-  - [ ] 落地 `tools/profile_h3.py`（WebSocket + `DiTBlock` 内 CUDA Event 拆分 `TE / Offload+Linear / Attention / Norm+AdaLN / VAE`），在当前 SDPA（~446s）与 Kitchen（~241s）上跑出真实瀑布图。
-  - [ ] 升级 `run_prompt.py` 支持 ABA 三明治运行与 `.manifest.json` 自动落盘。
-  - [ ] 捕获 Dev Set `Step 0 / 3 / 5 / 7` 真实快照，建成 `tools/l2_eval.py`（轨 A 分段 $\hat{x}_0$ 门）与 `quality_gate.py` 4 维 CPU 音频门。
+  - [x] 落地 `tools/profile_h3.py`（WebSocket + `DiTBlock` 内 CUDA Event 拆分 `TE / Offload+Linear / Attention / Norm+AdaLN / VAE`），在当前 SDPA（~446s）与 Kitchen（~241s）上跑出真实瀑布图。
+      - `[实测 2026-11-28]` SDPA `456.4s`：attn `327.0s` / linear `37.7s` / norm `0.04s` / TE `17.8s` / VAE `31.0s`；Kitchen `255.6s`：attn `131.7s` / linear `38.6s` / TE `14.9s` / VAE `27.3s`（attn 2.48×，linear 不变）。
+  - [x] 升级 `run_prompt.py` 支持 ABA 三明治运行与 `.manifest.json` 自动落盘（git/gpu/stage timings；`/free` 后 settle 12s 让 worker 处理 `free_memory` 清执行缓存）。
+  - [x] 捕获 Dev Set `Step 0 / 3 / 5 / 7` 真实快照（`runs/snap_sdpa/step{0,3,5,7}.pt`），建成 `tools/l2_eval.py`（轨 A 分段 $\hat{x}_0$ 门）与 `quality_gate.py` 4 维 CPU 音频门。
+      - `[实测 2026-11-28]` L2 自对照 `CosSim=1.000000 / RelL2=0.00000`（4 步×视频/音频，秒级）。
 - **验收门**：L0 `96+` 单测全绿；`profile_h3.py` 输出无缺失阶段；L2 脚本在 SDPA 自对照下 `CosSim = 1.000, RelL2 = 0.000`（`< 60s`）。
 
 ### Milestone 1 · Step-Adaptive 混合精度快速标定（`≤ 45 min`）

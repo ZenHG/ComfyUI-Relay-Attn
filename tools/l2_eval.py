@@ -86,12 +86,12 @@ def _dump(api: dict, path: Path):
 # comparison + gates
 # --------------------------------------------------------------------------- #
 def _rel_l2(a: torch.Tensor, b: torch.Tensor) -> float:
-    return float(torch.linalg.vector_norm(a.float() - b.float())
-                 / torch.linalg.vector_norm(a.float()).clamp_min(1e-30))
+    a, b = a.double(), b.double()
+    return float(torch.linalg.vector_norm(a - b) / torch.linalg.vector_norm(a).clamp_min(1e-30))
 
 
 def _cos(a: torch.Tensor, b: torch.Tensor) -> float:
-    a, b = a.float().flatten(), b.float().flatten()
+    a, b = a.double().flatten(), b.double().flatten()
     return float(torch.dot(a, b) / (a.norm() * b.norm()).clamp_min(1e-30))
 
 
