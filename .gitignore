@@ -11,3 +11,4 @@ artifacts/
 *.pt
 *.pth
 *.safetensors
+nul

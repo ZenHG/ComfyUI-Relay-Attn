@@ -10,27 +10,32 @@ import types
 try:
     from .adapters import RUNTIME_KEY as STATIC_KV_RUNTIME_KEY
     from .adapters import adapter_names, get_model_adapter
+    from .anchors import AnchorCapture
     from .backends import BackendIneligibleError, get_approximate_backend, get_exact_backend
     from .calibration import OfflineCalibrator, normalize_plan, parse_plan_text
     from .context_patch import RUNTIME_KEY as CONTEXT_RUNTIME_KEY
     from .context_patch import ContextWindowRuntime, patch_context_windows
     from .ditfastattn import ResidualSchedule
     from .policy import AttentionPolicy, PolicyContext, should_use_exact
+    from .profiler import StageProfiler
     from .residual import probe_relative_error
     from .runtime import AttentionRuntime, StepTracker
 except ImportError:  # standalone source-tree tests
     from adapters import RUNTIME_KEY as STATIC_KV_RUNTIME_KEY
     from adapters import adapter_names, get_model_adapter
+    from anchors import AnchorCapture
     from backends import BackendIneligibleError, get_approximate_backend, get_exact_backend
     from calibration import OfflineCalibrator, normalize_plan, parse_plan_text
     from context_patch import RUNTIME_KEY as CONTEXT_RUNTIME_KEY
     from context_patch import ContextWindowRuntime, patch_context_windows
     from ditfastattn import ResidualSchedule
     from policy import AttentionPolicy, PolicyContext, should_use_exact
+    from profiler import StageProfiler
     from residual import probe_relative_error
     from runtime import AttentionRuntime, StepTracker
 
 RUNTIME_KEY = "collaborative_attention_runtime"
+PROFILE_RUNTIME_KEY = "collaborative_attention_profile"
 
 
 def _parse_layers(text):
@@ -91,7 +96,11 @@ class DiTFastAttnPatch:
                 "calibration_steps": ("STRING", {"default": ""}),
                 "cache_mode": (["residual", "none"],),
                 "cache_budget_mb": ("INT", {"default": 4096, "min": 0, "max": 1048576, "step": 256}),
-            }
+            },
+            "optional": {
+                "profile": ("BOOLEAN", {"default": False}),
+                "profile_output": ("STRING", {"default": ""}),
+            },
         }
 
     RETURN_TYPES = ("MODEL",)
@@ -130,6 +139,8 @@ class DiTFastAttnPatch:
         calibration_steps="",
         cache_mode="residual",
         cache_budget_mb=4096,
+        profile=False,
+        profile_output="",
     ):
         quality_mode = str(quality_mode)
         if quality_mode == "strict":
@@ -341,16 +352,28 @@ class DiTFastAttnPatch:
         override.container_function = container_function
         patched = model.clone()
         patched.set_model_optimized_attention(override)
+        profiler = None
+        if profile:
+            profiler = StageProfiler(profile_output or None)
+            diffusion_model = patched.get_model_object("diffusion_model")
+            profiler.install_blocks(diffusion_model)
         if hasattr(patched, "set_model_unet_function_wrapper"):
             def unet_step_wrapper(model_function, params):
                 c = params.get("c") or {}
                 options = c.get("transformer_options")
                 if isinstance(options, dict):
                     tracker.on_step_begin(options)
-                return model_function(params["input"], params["timestep"], **c)
+                out = model_function(params["input"], params["timestep"], **c)
+                if profiler is not None and tracker.step_index >= 0:
+                    tracked = tracker.read_in_block(options) if isinstance(options, dict) else None
+                    if tracked is not None and tracked[0] >= tracked[1] - 1:
+                        profiler.dump()
+                return out
 
             patched.set_model_unet_function_wrapper(unet_step_wrapper)
         patched.model_options[RUNTIME_KEY] = runtime
+        if profiler is not None:
+            patched.model_options[PROFILE_RUNTIME_KEY] = profiler
         if calibrate:
             diffusion_model = patched.get_model_object("diffusion_model")
             original_forward = patched.get_model_object("diffusion_model._forward")
@@ -510,6 +533,34 @@ class CollaborativeAttentionStats:
         return values
 
 
+class ModelAnchorCapture:
+    OUTPUT_NODE = False
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "model": ("MODEL",),
+                "capture_dir": ("STRING", {"default": ""}),
+                "steps": ("STRING", {"default": "0,3,5,7"}),
+            },
+            "optional": {
+                "replay_dir": ("STRING", {"default": ""}),
+            },
+        }
+
+    RETURN_TYPES = ("MODEL",)
+    FUNCTION = "patch"
+    CATEGORY = "model_patches/attention"
+    DESCRIPTION = "Capture/replay frozen model input x_t and velocity v at anchor steps (L2 track-A)."
+
+    def patch(self, model, capture_dir, steps, replay_dir=""):
+        capture = AnchorCapture(capture_dir or None, steps, replay_dir or None)
+        patched = model.clone()
+        capture.install(patched)
+        return (patched,)
+
+
 class StaticKVPatch:
     @classmethod
     def INPUT_TYPES(cls):
@@ -571,6 +622,7 @@ NODE_CLASS_MAPPINGS = {
     "ContextWindowPatch": ContextWindowPatch,
     "ContextWindowStats": ContextWindowStats,
     "CollaborativeAttentionStats": CollaborativeAttentionStats,
+    "ModelAnchorCapture": ModelAnchorCapture,
     "StaticKVPatch": StaticKVPatch,
     "StaticKVStats": StaticKVStats,
 }
@@ -580,6 +632,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "ContextWindowPatch": "Collaborative Context Windows",
     "ContextWindowStats": "Collaborative Context Window Stats",
     "CollaborativeAttentionStats": "Collaborative Attention Stats",
+    "ModelAnchorCapture": "Collaborative Anchor Capture (L2)",
     "StaticKVPatch": "Collaborative Static K/V · Instrument",
     "StaticKVStats": "Collaborative Static K/V Stats",
 }
