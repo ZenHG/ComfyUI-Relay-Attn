@@ -10,6 +10,8 @@ import types
 try:
     from .adapters import RUNTIME_KEY as STATIC_KV_RUNTIME_KEY
     from .adapters import adapter_names, get_model_adapter
+    from .adapters import BLOCK_SPARSE_RUNTIME_KEY, block_sparse_adapter_names, build_block_sparse_patcher
+    from .core.block_sparse_policy import CanonicalSparsePolicy, parse_layer_indices, parse_step_topk_overrides
     from .anchors import AnchorCapture
     from .backends import BackendIneligibleError, get_approximate_backend, get_exact_backend
     from .calibration import OfflineCalibrator, normalize_plan, parse_plan_text
@@ -23,6 +25,8 @@ try:
 except ImportError:  # standalone source-tree tests
     from adapters import RUNTIME_KEY as STATIC_KV_RUNTIME_KEY
     from adapters import adapter_names, get_model_adapter
+    from adapters import BLOCK_SPARSE_RUNTIME_KEY, block_sparse_adapter_names, build_block_sparse_patcher
+    from core.block_sparse_policy import CanonicalSparsePolicy, parse_layer_indices, parse_step_topk_overrides
     from anchors import AnchorCapture
     from backends import BackendIneligibleError, get_approximate_backend, get_exact_backend
     from calibration import OfflineCalibrator, normalize_plan, parse_plan_text
@@ -626,6 +630,96 @@ class StaticKVStats:
         return (*values, line)
 
 
+class CanonicalBlockSparsePatch:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "model": ("MODEL",),
+                "adapter": (list(block_sparse_adapter_names()),),
+                "exact_first_steps": ("INT", {"default": 1, "min": 0, "max": 64, "step": 1}),
+                "exact_last_steps": ("INT", {"default": 1, "min": 0, "max": 64, "step": 1}),
+                "exact_layers": ("STRING", {"default": ""}),
+                "min_tokens": ("INT", {"default": 12288, "min": 256, "max": 262144, "step": 256}),
+                "topk_ratio": ("FLOAT", {"default": 0.20, "min": 0.05, "max": 1.0, "step": 0.05}),
+                "step_topk_overrides": ("STRING", {"default": ""}),
+                "tau": ("FLOAT", {"default": 1.0, "min": 0.1, "max": 4.0, "step": 0.05}),
+                "reweight": ("BOOLEAN", {"default": True}),
+                "tail_granularity": (["query", "block"],),
+                "anchor_dtype": (["float32", "bfloat16"],),
+                "layout_mode": (["raster_direct", "morton3d", "raster_invperm"],),
+                "producer_chunk": ("INT", {"default": 16384, "min": 64, "max": 65536, "step": 64}),
+                "strict": ("BOOLEAN", {"default": True}),
+            }
+        }
+
+    RETURN_TYPES = ("MODEL",)
+    FUNCTION = "patch"
+    CATEGORY = "model_patches/attention"
+    DESCRIPTION = "Model-agnostic canonical block-sparse patch with exact-BF16 sink protection."
+
+    def patch(
+        self,
+        model,
+        adapter,
+        exact_first_steps,
+        exact_last_steps,
+        exact_layers,
+        min_tokens,
+        topk_ratio,
+        step_topk_overrides,
+        tau,
+        reweight,
+        tail_granularity,
+        anchor_dtype,
+        layout_mode,
+        producer_chunk,
+        strict,
+    ):
+        policy = CanonicalSparsePolicy(
+            exact_first_steps=int(exact_first_steps),
+            exact_last_steps=int(exact_last_steps),
+            exact_layers=parse_layer_indices(exact_layers),
+            min_tokens=int(min_tokens),
+            default_topk_ratio=float(topk_ratio),
+            step_topk_overrides=parse_step_topk_overrides(step_topk_overrides),
+            tau=float(tau),
+            reweight=bool(reweight),
+            tail_granularity=str(tail_granularity),
+            anchor_dtype=str(anchor_dtype),
+            layout_mode=str(layout_mode),
+            strict=bool(strict),
+        )
+        patcher = build_block_sparse_patcher(str(adapter), policy, producer_chunk=int(producer_chunk))
+        return (patcher.patch(model),)
+
+class CanonicalBlockSparseStats:
+    OUTPUT_NODE = True
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {"model": ("MODEL",), "reset": ("BOOLEAN", {"default": False})},
+            "optional": {"after_sampling": ("LATENT",)},
+        }
+
+    RETURN_TYPES = ("INT", "INT", "INT", "INT", "INT", "STRING")
+    FUNCTION = "read"
+    CATEGORY = "model_patches/attention"
+
+    def read(self, model, reset, after_sampling=None):
+        sink = model.model_options.get(BLOCK_SPARSE_RUNTIME_KEY)
+        if sink is None:
+            return (0, 0, 0, 0, 0, "no_runtime")
+        summary = (
+            f"total={sink.total} exact={sink.exact} approximate={sink.approximate} "
+            f"fallback={sink.fallback} kernel_error={sink.kernel_error} reason={sink.last_reason}"
+        )
+        values = (sink.total, sink.exact, sink.approximate, sink.fallback, sink.kernel_error, summary)
+        if reset:
+            sink.reset()
+        return values
+
 NODE_CLASS_MAPPINGS = {
     "DiTFastAttnPatch": DiTFastAttnPatch,
     "ContextWindowPatch": ContextWindowPatch,
@@ -633,6 +727,8 @@ NODE_CLASS_MAPPINGS = {
     "CollaborativeAttentionStats": CollaborativeAttentionStats,
     "ModelAnchorCapture": ModelAnchorCapture,
     "StaticKVPatch": StaticKVPatch,
+    "CanonicalBlockSparsePatch": CanonicalBlockSparsePatch,
+    "CanonicalBlockSparseStats": CanonicalBlockSparseStats,
     "StaticKVStats": StaticKVStats,
 }
 
@@ -643,6 +739,8 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "CollaborativeAttentionStats": "Collaborative Attention Stats",
     "ModelAnchorCapture": "Collaborative Anchor Capture (L2)",
     "StaticKVPatch": "Collaborative Static K/V · Instrument",
+    "CanonicalBlockSparsePatch": "Collaborative Canonical Block-Sparse (M2A)",
+    "CanonicalBlockSparseStats": "Collaborative Canonical Block-Sparse Stats",
     "StaticKVStats": "Collaborative Static K/V Stats",
 }
 

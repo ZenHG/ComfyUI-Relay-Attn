@@ -457,6 +457,34 @@ class TelemetrySink:
         return float(self._error_buffer[slot].detach().to("cpu").item())
 
 
+
+def resolve_step_index_cold(
+    current_sigma: Any,
+    sample_sigmas: Any,
+) -> tuple[int, int, float] | None:
+    """Resolve ``(step_index, total_steps, sigma_float)`` ONCE at step entry (outside block loop).
+
+    Using nearest-neighbor match against ``sample_sigmas`` guarantees exact
+    ``step_index`` resolution both during sequential sampling and during
+    out-of-order single-step snapshot replay (L2 evaluation).
+    """
+    if current_sigma is None or sample_sigmas is None:
+        return None
+    sigma_val = (
+        float(current_sigma.detach().reshape(-1)[0].to("cpu").item())
+        if torch.is_tensor(current_sigma)
+        else float(current_sigma)
+    )
+    if torch.is_tensor(sample_sigmas):
+        sched = [float(v) for v in sample_sigmas.detach().reshape(-1).to("cpu").tolist()]
+    else:
+        sched = [float(v) for v in sample_sigmas]
+    if len(sched) < 2:
+        return 0, 1, sigma_val
+    total_steps = len(sched) - 1
+    best_idx = min(range(total_steps), key=lambda k: abs(sched[k] - sigma_val))
+    return best_idx, total_steps, sigma_val
+
 __all__ = [
     "BlockAttentionAdapter",
     "CanonicalBlockPlan",
@@ -467,4 +495,5 @@ __all__ = [
     "build_canonical_plan",
     "morton_order_3d",
     "pause_malloc_graph",
+    "resolve_step_index_cold",
 ]

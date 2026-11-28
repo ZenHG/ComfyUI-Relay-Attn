@@ -340,7 +340,7 @@ class TestValidationAndL0StaticGuardrails(unittest.TestCase):
         )
 
         tree = ast.parse(source)
-        cold_methods = {"read_errors_cold", "last_error_cold"}
+        cold_methods = {"read_errors_cold", "last_error_cold", "resolve_step_index_cold"}
         forbidden_attrs = {"item", "cpu", "tolist", "unique", "equal"}
         violations: list[str] = []
 

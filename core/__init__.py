@@ -14,6 +14,7 @@ from .contracts import (
     build_canonical_plan,
     morton_order_3d,
     pause_malloc_graph,
+    resolve_step_index_cold,
 )
 
 __all__ = [
@@ -26,4 +27,5 @@ __all__ = [
     "build_canonical_plan",
     "morton_order_3d",
     "pause_malloc_graph",
+    "resolve_step_index_cold",
 ]
