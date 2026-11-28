@@ -1,0 +1,576 @@
+# -*- coding: utf-8 -*-
+# SPDX-License-Identifier: MIT
+"""ComfyUI nodes for model-agnostic collaborative attention."""
+
+from __future__ import annotations
+
+import re
+import types
+
+try:
+    from .adapters import RUNTIME_KEY as STATIC_KV_RUNTIME_KEY
+    from .adapters import adapter_names, get_model_adapter
+    from .backends import BackendIneligibleError, get_approximate_backend, get_exact_backend
+    from .calibration import OfflineCalibrator, normalize_plan, parse_plan_text
+    from .context_patch import RUNTIME_KEY as CONTEXT_RUNTIME_KEY
+    from .context_patch import ContextWindowRuntime, patch_context_windows
+    from .ditfastattn import ResidualSchedule
+    from .policy import AttentionPolicy, PolicyContext, should_use_exact
+    from .residual import probe_relative_error
+    from .runtime import AttentionRuntime, StepTracker
+except ImportError:  # standalone source-tree tests
+    from adapters import RUNTIME_KEY as STATIC_KV_RUNTIME_KEY
+    from adapters import adapter_names, get_model_adapter
+    from backends import BackendIneligibleError, get_approximate_backend, get_exact_backend
+    from calibration import OfflineCalibrator, normalize_plan, parse_plan_text
+    from context_patch import RUNTIME_KEY as CONTEXT_RUNTIME_KEY
+    from context_patch import ContextWindowRuntime, patch_context_windows
+    from ditfastattn import ResidualSchedule
+    from policy import AttentionPolicy, PolicyContext, should_use_exact
+    from residual import probe_relative_error
+    from runtime import AttentionRuntime, StepTracker
+
+RUNTIME_KEY = "collaborative_attention_runtime"
+
+
+def _parse_layers(text):
+    return tuple(int(value) for value in re.findall(r"\d+", text or ""))
+
+
+def _unwrap(value):
+    if hasattr(value, "tensor") and callable(getattr(value, "take", None)):
+        return value.take()
+    return value
+
+
+def _options_from_call(args, kwargs):
+    if len(args) > 3:
+        return args[3]
+    return kwargs.get("transformer_options", {})
+
+
+def _block_count(diffusion_model):
+    for name in ("transformer_blocks", "layers", "blocks"):
+        value = getattr(diffusion_model, name, None)
+        if value is not None:
+            try:
+                return len(value)
+            except TypeError:
+                pass
+    raise ValueError("Cannot infer transformer block count for offline calibration")
+
+
+class DiTFastAttnPatch:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "model": ("MODEL",),
+                "exact_backend": (["sdpa", "kitchen", "sage", "sage3", "flash", "flash4", "xformers"],),
+                "approximate_backend": (["window_sparse", "sparge", "sol", "tome"],),
+                "topk": ("FLOAT", {"default": 0.25, "min": 0.05, "max": 1.0, "step": 0.05}),
+                "token_ratio": ("FLOAT", {"default": 0.3, "min": 0.0, "max": 1.0, "step": 0.05}),
+                "extra_tokens": ("INT", {"default": 256, "min": 0, "max": 256, "step": 64}),
+                "window_size": ("INT", {"default": 128, "min": 0, "max": 4096, "step": 64}),
+                "tau": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 4.0, "step": 0.05}),
+                "approx_start": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 1.0, "step": 0.05}),
+                "approx_end": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.0, "step": 0.05}),
+                "exact_layers": ("STRING", {"default": ""}),
+                "min_tokens": ("INT", {"default": 128, "min": 0, "max": 1048576, "step": 128}),
+                "quality_mode": (["strict", "balanced", "calibrated", "preview", "custom"],),
+                "probe_count": ("INT", {"default": 8, "min": 0, "max": 256, "step": 1}),
+                "quality_threshold": ("FLOAT", {"default": 0.02, "min": 0.0, "max": 1.0, "step": 0.005}),
+                "strict": ("BOOLEAN", {"default": True}),
+                "plan_json": ("STRING", {"default": "", "multiline": True}),
+                "calibrate": ("BOOLEAN", {"default": False}),
+                "calibration_threshold": ("FLOAT", {"default": 0.05, "min": 0.0, "max": 1.0, "step": 0.005}),
+                "calibration_output": ("STRING", {"default": ""}),
+                "calibration_metric": (["relative_l1"],),
+                "calibration_candidates": ("STRING", {"default": "output_share,residual_window"}),
+                "calibration_blocks": ("STRING", {"default": ""}),
+                "calibration_steps": ("STRING", {"default": ""}),
+                "cache_mode": (["residual", "none"],),
+                "cache_budget_mb": ("INT", {"default": 4096, "min": 0, "max": 1048576, "step": 256}),
+            }
+        }
+
+    RETURN_TYPES = ("MODEL",)
+    FUNCTION = "patch"
+    CATEGORY = "model_patches/attention"
+    DESCRIPTION = (
+        "Model-agnostic DiTFastAttn residual scheduling with pluggable sparse/token "
+        "backends. strict is default; calibrated trusts an offline plan; preview disables gates."
+    )
+
+    def patch(
+        self,
+        model,
+        exact_backend,
+        approximate_backend,
+        topk,
+        token_ratio=0.3,
+        extra_tokens=256,
+        window_size=128,
+        tau=1.0,
+        approx_start=0.0,
+        approx_end=1.0,
+        exact_layers="",
+        min_tokens=128,
+        quality_mode="strict",
+        probe_count=8,
+        quality_threshold=0.02,
+        strict=True,
+        plan_json="",
+        calibrate=False,
+        calibration_threshold=0.05,
+        calibration_output="",
+        calibration_metric="relative_l1",
+        calibration_candidates="output_share,residual_window",
+        calibration_blocks="",
+        calibration_steps="",
+        cache_mode="residual",
+        cache_budget_mb=4096,
+    ):
+        quality_mode = str(quality_mode)
+        if quality_mode == "strict":
+            probe_count, quality_threshold = 8, 0.02
+        elif quality_mode == "balanced":
+            probe_count, quality_threshold = 4, 0.05
+        elif quality_mode == "calibrated":
+            probe_count, quality_threshold = 0, 0.0
+        elif quality_mode == "preview":
+            probe_count, quality_threshold = 0, 0.0
+        elif quality_mode != "custom":
+            raise ValueError(f"Unsupported quality_mode: {quality_mode}")
+        probe_count = int(probe_count)
+        quality_threshold = float(quality_threshold)
+        approx_start = float(approx_start)
+        approx_end = float(approx_end)
+        if not 0.0 <= approx_start <= approx_end <= 1.0:
+            raise ValueError("approx_start/approx_end must satisfy 0 <= start <= end <= 1")
+        calibrate = bool(calibrate)
+        cache_mode = str(cache_mode)
+        if cache_mode not in {"residual", "none"}:
+            raise ValueError(f"Unsupported cache_mode: {cache_mode}")
+        if calibrate and cache_mode != "residual":
+            raise ValueError("Offline calibration requires cache_mode='residual'")
+        if calibration_metric != "relative_l1":
+            raise ValueError(f"Unsupported calibration metric: {calibration_metric}")
+        if calibrate and not str(calibration_output).strip():
+            raise ValueError("calibration_output is required when calibrate=True")
+        raw_plan = parse_plan_text(str(plan_json)) if not calibrate else {}
+
+        exact_fn = get_exact_backend(exact_backend)
+        approximate_fn = get_approximate_backend(
+            approximate_backend,
+            topk=float(topk),
+            window_size=int(window_size),
+            tau=float(tau),
+            token_ratio=float(token_ratio),
+            extra_tokens=int(extra_tokens),
+        )
+        policy = AttentionPolicy(
+            exact_layers=_parse_layers(exact_layers),
+            min_tokens=int(min_tokens),
+            supported_devices=("cuda", "cpu"),
+        )
+        runtime = AttentionRuntime(quality_mode=quality_mode)
+        tracker = StepTracker()
+        schedule = None
+        calibrator = None
+        calibrating = False
+
+        def ensure_schedule(total_steps):
+            nonlocal schedule, calibrator
+            if schedule is None:
+                if calibrate:
+                    schedule = ResidualSchedule(["full"] * total_steps)
+                    calibrator = OfflineCalibrator(
+                        schedule,
+                        threshold=float(calibration_threshold),
+                        metric=str(calibration_metric),
+                        output_path=str(calibration_output),
+                        blocks=_parse_layers(calibration_blocks) if str(calibration_blocks).strip() else None,
+                        steps=_parse_layers(calibration_steps) if str(calibration_steps).strip() else None,
+                        candidates=[value.strip() for value in str(calibration_candidates).split(",") if value.strip()],
+                    )
+                elif raw_plan:
+                    schedule = ResidualSchedule.from_plan(normalize_plan(raw_plan, total_steps), total_steps)
+                else:
+                    methods = []
+                    denominator = max(total_steps - 1, 1)
+                    for index in range(total_steps):
+                        progress = index / denominator
+                        in_band = approx_start <= progress <= approx_end
+                        approximate_method = "residual_window" if cache_mode == "residual" else "residual_window_without_residual"
+                        methods.append(approximate_method if in_band else "full")
+                    if methods:
+                        methods[0] = "full"
+                        methods[-1] = "full"
+                    schedule = ResidualSchedule(methods)
+            schedule.cache_budget_bytes = int(cache_budget_mb) * 1024 * 1024
+            return schedule
+
+        def measured_approximate(q, k, v, heads, **kwargs):
+            runtime.approximate_calls += 1
+            return approximate_fn(q, k, v, heads, **kwargs)
+
+        def override(q, k, v, heads, mask=None, **kwargs):
+            nonlocal schedule, calibrating
+            q, k, v = _unwrap(q), _unwrap(k), _unwrap(v)
+            transformer_options = kwargs.get("transformer_options") or {}
+            tracked = tracker.update(transformer_options)
+            if tracked is None:
+                runtime.total += 1
+                runtime.exact += 1
+                runtime.last_reason = "no_schedule"
+                return exact_fn(q, k, v, heads, mask=mask, **kwargs)
+            step_index, total_steps = tracked
+            ensure_schedule(total_steps)
+            if tracker.just_reset:
+                schedule.reset()
+
+            block_index = transformer_options.get("block_index")
+            tokens = q.shape[2] if q.ndim == 4 else q.shape[1]
+            head_dim = q.shape[-1] if q.ndim == 4 else q.shape[-1] // heads
+            decision = should_use_exact(
+                policy,
+                PolicyContext(
+                    tokens=tokens,
+                    heads=heads,
+                    head_dim=head_dim,
+                    dtype=q.dtype,
+                    device_type=q.device.type,
+                    has_mask=mask is not None,
+                    gqa=k.shape != q.shape,
+                    step_index=step_index,
+                    total_steps=total_steps,
+                    block_index=block_index,
+                ),
+            )
+            force_full = decision.exact
+            method = schedule.method_for(block_index, step_index)
+            missing_cache = (
+                method == "residual_window" and not schedule.has_residual(block_index)
+            ) or (method == "output_share" and not schedule.has_output(block_index))
+            if missing_cache:
+                force_full = True
+                runtime.last_reason = "missing_cache"
+            elif force_full:
+                runtime.last_reason = decision.reason
+            else:
+                runtime.last_reason = method
+            runtime.total += 1
+
+            try:
+                out = schedule.run(
+                    q,
+                    k,
+                    v,
+                    heads,
+                    exact_fn,
+                    measured_approximate,
+                    block_index=block_index,
+                    step_index=step_index,
+                    mask=mask,
+                    force_full=force_full,
+                    **kwargs,
+                )
+            except BackendIneligibleError:
+                runtime.fallback += 1
+                runtime.exact += 1
+                runtime.last_reason = "backend_ineligible"
+                return exact_fn(q, k, v, heads, mask=mask, **kwargs)
+            except Exception:
+                runtime.kernel_error += 1
+                if strict:
+                    raise
+                runtime.fallback += 1
+                runtime.exact += 1
+                runtime.last_reason = "kernel_error"
+                return exact_fn(q, k, v, heads, mask=mask, **kwargs)
+
+            if not calibrating and not force_full and "residual_window" in method and probe_count > 0:
+                error, probes = probe_relative_error(
+                    q,
+                    k,
+                    v,
+                    heads,
+                    out,
+                    exact_fn,
+                    probe_count,
+                    mask=None,
+                    **kwargs,
+                )
+                runtime.probe += probes
+                runtime.last_error = error
+                if error > quality_threshold:
+                    runtime.quality_fallback += 1
+                    runtime.fallback += 1
+                    runtime.exact += 1
+                    runtime.last_reason = "quality_gate"
+                    exact_out = exact_fn(q, k, v, heads, mask=mask, **kwargs)
+                    try:
+                        window = measured_approximate(q, k, v, heads, mask=None, **kwargs)
+                        schedule.cache_residual(block_index, exact_out, window)
+                        runtime.residual_cache += 1
+                    except Exception:
+                        runtime.kernel_error += 1
+                        if strict:
+                            raise
+                    return exact_out
+                runtime.quality_pass += 1
+
+            if force_full or "full" in method:
+                runtime.exact += 1
+                if not force_full and schedule.needs_residual(block_index, step_index):
+                    runtime.residual_cache += 1
+            else:
+                runtime.approximate += 1
+                if "residual_window" in method:
+                    runtime.residual_window += 1
+                elif method == "output_share":
+                    runtime.output_share += 1
+            return out
+
+        def container_function(q, k, v, heads, **kwargs):
+            return override(q, k, v, heads, **kwargs)
+
+        override.container_function = container_function
+        patched = model.clone()
+        patched.set_model_optimized_attention(override)
+        patched.model_options[RUNTIME_KEY] = runtime
+        if calibrate:
+            diffusion_model = patched.get_model_object("diffusion_model")
+            original_forward = patched.get_model_object("diffusion_model._forward")
+            block_count = _block_count(diffusion_model)
+
+            def calibrated_forward(self, *args, **kwargs):
+                nonlocal calibrating
+                options = _options_from_call(args, kwargs)
+                tracked = tracker.update(options)
+                if tracked is None:
+                    return original_forward(*args, **kwargs)
+                step_index, total_steps = tracked
+                ensure_schedule(total_steps)
+                calibrating = True
+                try:
+                    return calibrator.calibrate_step(
+                        original_forward,
+                        args,
+                        kwargs,
+                        step_index,
+                        total_steps,
+                        block_count,
+                    )
+                finally:
+                    calibrating = False
+
+            patched.add_object_patch(
+                "diffusion_model._forward",
+                types.MethodType(calibrated_forward, diffusion_model),
+            )
+        return (patched,)
+
+
+class ContextWindowPatch:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "model": ("MODEL",),
+                "tile_width": ("INT", {"default": 32, "min": 1, "max": 4096, "step": 1}),
+                "tile_height": ("INT", {"default": 32, "min": 1, "max": 4096, "step": 1}),
+                "overlap_width": ("INT", {"default": 4, "min": 0, "max": 4096, "step": 1}),
+                "overlap_height": ("INT", {"default": 4, "min": 0, "max": 4096, "step": 1}),
+                "blend_profile": (["cosine", "linear"],),
+            }
+        }
+
+    RETURN_TYPES = ("MODEL",)
+    FUNCTION = "patch"
+    CATEGORY = "model_patches/context"
+    DESCRIPTION = "Model-agnostic overlapping spatial context windows at the ComfyUI model-forward boundary."
+
+    def patch(self, model, tile_width, tile_height, overlap_width, overlap_height, blend_profile):
+        return (
+            patch_context_windows(
+                model,
+                tile_height=tile_height,
+                tile_width=tile_width,
+                overlap_height=overlap_height,
+                overlap_width=overlap_width,
+                blend_profile=blend_profile,
+            ),
+        )
+
+
+class ContextWindowStats:
+    OUTPUT_NODE = True
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "model": ("MODEL",),
+                "reset": ("BOOLEAN", {"default": False}),
+            },
+            "optional": {
+                "after_sampling": ("LATENT",),
+            }
+        }
+
+    RETURN_TYPES = ("INT", "INT", "INT", "INT", "INT", "FLOAT", "STRING")
+    FUNCTION = "read"
+    CATEGORY = "model_patches/context"
+
+    def read(self, model, reset, after_sampling=None):
+        runtime = model.model_options.get(CONTEXT_RUNTIME_KEY)
+        if runtime is None:
+            runtime = ContextWindowRuntime()
+        summary = (
+            f"calls={runtime.calls} tiled_calls={runtime.tiled_calls} tiles={runtime.tiles} "
+            f"full_cells={runtime.full_cells} processed_cells={runtime.processed_cells} "
+            f"full_pairs={runtime.full_pairs} processed_pairs={runtime.processed_pairs} "
+            f"reduction={runtime.reduction:.4f} last_shape={runtime.last_shape} "
+            f"status={runtime.last_status}"
+        )
+        values = (
+            runtime.calls,
+            runtime.tiled_calls,
+            runtime.tiles,
+            runtime.full_cells,
+            runtime.processed_cells,
+            runtime.reduction,
+            summary,
+        )
+        if reset:
+            runtime.calls = runtime.tiled_calls = runtime.tiles = 0
+            runtime.full_cells = runtime.processed_cells = 0
+            runtime.full_pairs = runtime.processed_pairs = 0
+            runtime.last_shape = runtime.last_status = ""
+        return values
+
+
+class CollaborativeAttentionStats:
+    OUTPUT_NODE = True
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "model": ("MODEL",),
+                "reset": ("BOOLEAN", {"default": False}),
+            },
+            "optional": {
+                "after_sampling": ("LATENT",),
+            }
+        }
+
+    RETURN_TYPES = ("INT", "INT", "INT", "INT", "INT", "INT", "FLOAT", "STRING")
+    FUNCTION = "read"
+    CATEGORY = "model_patches/attention"
+
+    def read(self, model, reset, after_sampling=None):
+        runtime = model.model_options.get(RUNTIME_KEY)
+        if runtime is None:
+            runtime = AttentionRuntime()
+        line = (
+            f"quality_mode={runtime.quality_mode} total={runtime.total} exact={runtime.exact} "
+            f"approximate={runtime.approximate} probe={runtime.probe} fallback={runtime.fallback} "
+            f"kernel_error={runtime.kernel_error} approx_calls={runtime.approximate_calls} "
+            f"residual_cache={runtime.residual_cache} residual_window={runtime.residual_window} "
+            f"output_share={runtime.output_share} quality_pass={runtime.quality_pass} "
+            f"quality_fallback={runtime.quality_fallback} last_error={runtime.last_error:.6f} "
+            f"reason={runtime.last_reason}"
+        )
+        values = (
+            runtime.total,
+            runtime.exact,
+            runtime.approximate,
+            runtime.probe,
+            runtime.fallback,
+            runtime.kernel_error,
+            runtime.last_error,
+            line,
+        )
+        if reset:
+            runtime.reset()
+        return values
+
+
+class StaticKVPatch:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "model": ("MODEL",),
+                "adapter": (list(adapter_names()),),
+                "mode": (["instrument"],),
+            }
+        }
+
+    RETURN_TYPES = ("MODEL",)
+    FUNCTION = "patch"
+    CATEGORY = "model_patches/attention"
+    DESCRIPTION = "Model-adapter static K/V instrumentation; output is unchanged."
+
+    def patch(self, model, adapter, mode):
+        return (get_model_adapter(adapter, mode=mode).patch(model, mode=mode),)
+
+
+class StaticKVStats:
+    OUTPUT_NODE = True
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "model": ("MODEL",),
+                "reset": ("BOOLEAN", {"default": False}),
+            },
+            "optional": {
+                "after_sampling": ("LATENT",),
+            },
+        }
+
+    RETURN_TYPES = ("INT", "INT", "INT", "INT", "INT", "INT", "INT", "STRING")
+    FUNCTION = "read"
+    CATEGORY = "model_patches/attention"
+
+    def read(self, model, reset, after_sampling=None):
+        runtime = model.model_options.get(STATIC_KV_RUNTIME_KEY)
+        values = tuple(
+            int(getattr(runtime, name, 0))
+            for name in ("calls", "blocks", "static_rows", "active_rows", "cache_hits", "cache_misses", "cache_bytes")
+        )
+        line = (
+            f"calls={values[0]} blocks={values[1]} static_rows={values[2]} active_rows={values[3]} "
+            f"cache_hits={values[4]} cache_misses={values[5]} cache_bytes={values[6]} "
+            f"step={getattr(runtime, 'step_index', -1)} status={getattr(runtime, 'last_status', '')} "
+            f"layout={getattr(runtime, 'last_layout', '')}"
+        )
+        if reset and runtime is not None:
+            runtime.reset()
+        return (*values, line)
+
+
+NODE_CLASS_MAPPINGS = {
+    "DiTFastAttnPatch": DiTFastAttnPatch,
+    "ContextWindowPatch": ContextWindowPatch,
+    "ContextWindowStats": ContextWindowStats,
+    "CollaborativeAttentionStats": CollaborativeAttentionStats,
+    "StaticKVPatch": StaticKVPatch,
+    "StaticKVStats": StaticKVStats,
+}
+
+NODE_DISPLAY_NAME_MAPPINGS = {
+    "DiTFastAttnPatch": "Collaborative Attention · Residual Cache",
+    "ContextWindowPatch": "Collaborative Context Windows",
+    "ContextWindowStats": "Collaborative Context Window Stats",
+    "CollaborativeAttentionStats": "Collaborative Attention Stats",
+    "StaticKVPatch": "Collaborative Static K/V · Instrument",
+    "StaticKVStats": "Collaborative Static K/V Stats",
+}
+
+__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "RUNTIME_KEY"]

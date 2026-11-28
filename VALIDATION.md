@@ -1,0 +1,181 @@
+# Validation record
+
+日期：2026-11-25。所有数字来自本机 ComfyUI API A/B 或 CUDA 微基准。
+
+## 代码门
+
+- `python -m unittest discover -s tests -v`：**46/46 通过**。
+- `python -m ruff check .`：**All checks passed**。
+- 宿主 `/object_info/DiTFastAttnPatch`：已注册；旧 `CollaborativeAttentionPatch` 实验节点已移除。
+
+## Kernel 微基准（RTX 5070 / SM120）
+
+| seq | backend | median ms | vs exact SDPA |
+|---:|---|---:|---:|
+| 4096 | exact SDPA | 3.496 | 1.00× |
+| 4096 | SpargeAttn | 2.313 | 1.51× |
+| 4096 | SpargeAttn + probe | 2.486 | 1.41× |
+| 4096 | window-SDPA | 4.009 | 0.87× |
+| 8192 | exact SDPA | 14.188 | 1.00× |
+| 8192 | SpargeAttn | 3.622 | 3.92× |
+| 8192 | SpargeAttn + probe | 4.297 | 3.30× |
+| 8192 | window-SDPA | 17.242 | 0.82× |
+| 8192 | window-sparse Sage | 2.192 | 6.47× |
+| 8192 | Sol-Attn | 3.333 | 4.26× |
+| 4096 | ToMe ratio 0.3 | 3.708 | 1.03× |
+| 4096 | ToMe ratio 0.5 | 3.090 | 1.16× |
+| 4096 | window-sparse window 2048 | 1.926 | 1.84× |
+
+结论：dense window-SDPA 淘汰；window-sparse/Sparge/Sol 有 kernel 速度，但端到端质量由 A/B 决定；ToMe 在 4k token 下 matching 开销过大。
+
+## MOSSImage 官方 30-step / CFG 3 / 1024²
+
+Baseline：SDPA，112.516s。
+
+| 配置 | elapsed | SSIM | PSNR | LPIPS | 严格质量门 |
+|---|---:|---:|---:|---:|---|
+| window-sparse 128，旧版 strict | 94.422s | 0.99227 | 39.26dB | 0.00628 | PASS |
+| window-sparse 128，清理后 strict | 104.500s | 1.00000 | inf | 0.00000 | PASS |
+| custom probe4 / threshold0.05 | 86.140s | 0.98191 | 34.58dB | 0.01559 | FAIL |
+| balanced probe4 / threshold0.10 | 88.141s | 0.97776 | 32.08dB | 0.02582 | FAIL |
+| ToMe ratio0.5，strict | 106.219s | 0.99791 | 52.20dB | 0.00057 | PASS，但无端到端提速 |
+
+清理后 strict 统计：
+
+`total=2610 exact=1462 approximate=1148 probe=19040 fallback=1232 kernel_error=0 approx_calls=3697 residual_cache=1317 residual_window=1148 quality_pass=1148 quality_fallback=1232`
+
+## H3 Image 官方 6-step / 1024²
+
+Baseline：SDPA，62.390s。
+
+| 配置 | elapsed | SSIM | PSNR | LPIPS | 严格质量门 |
+|---|---:|---:|---:|---:|---|
+| window-sparse 2048，strict | 58.172s | 0.99677 | 46.46dB | 0.00218 | PASS，但 200 次仅 1 次放行，无有意义提速 |
+| Sol 10% + extra256，strict | 65.313s | 未单独放行 | - | - | 200 次全部回退 |
+| Sol threshold0.35 + 残差刷新 | 58.891s | 0.73769 | 14.41dB | 0.36819 | FAIL |
+| preview window-sparse 128 | 57.281s | 0.60091 | 15.09dB | 0.51649 | FAIL，只能小样 |
+| LazyCache threshold0.01 | 51.281s | 0.87791 | 19.88dB | 0.13316 | FAIL |
+| H3 spatial tile 768 / overlap25% | 77.516s | 0.55764 | 11.98dB | 0.55866 | FAIL，且更慢 |
+
+H3 结论：统一 runtime residual 配置无法兼顾速度和质量；strict 自动回退 exact 是正确行为。官方离线校准 tracer 已打开新的可行路径。
+
+### 官方离线校准 tracer
+
+- step 0 tracer：66.610s，生成 50-block 全 full 计划，验证 forward 钩子。
+- step 1 tracer（block 0）：67.188s，整段输出 loss 将 block0/step1 选为 `output_share`，其余 full。
+- tracer 计划正式 strict A/B：**52.641s vs 62.390s**，**SSIM 0.999831 / PSNR 65.70dB / LPIPS 0.0000327，PASS**。
+- 首轮全量计划出现 250 个 output-share，定位为 raw forward 覆盖当前步 cache 导致候选 loss 恒 0；该计划已作废。
+- 已修复为 trial 使用上一步 cache、校准后更新当前步 cache，并加回归测试。
+- 修正后全量 output-share 计划画质 PASS（SSIM 0.999860 / PSNR 66.54dB / LPIPS 0.0000273），但采样节点 29s vs baseline 23–27s，无提速，淘汰。
+- residual-only 全量校准完成，保存 250 条候选 loss；默认 0.05 阈值选中 0 个 residual。
+- GPU 0.5s 采样：utilization 中位数 87.0%、P90 97.0%、SM 2887MHz、显存 14001MHz；功率中位数 89.5W、P90 91.9W、最大 94.3W（上限 250W）。GPU 利用率高但功率低，属于低数学强度/访存型负载，不是调度没喂满。
+- 从 loss 分布离线生成 0.10 计划（16/250）：44.766s，SSIM 0.98366 / PSNR 35.76dB / LPIPS 0.01595，严格门 FAIL，且无提速。
+- 0.20 计划（77/250）：51.875s，SSIM 0.88539 / PSNR 23.36dB / LPIPS 0.13446，严格门 FAIL，且无提速。
+- H3 Image 4k/6-step 路线收口为负结果：当前没有同时满足严格画质与 measurable speedup 的配置。
+
+### 自己的 CO Ref2V 路线
+
+- Baseline：391.297s。
+- 自己的 window-sparse128/no-cache：243.438s，SSIM 0.702 / LPIPS 0.491，FAIL。
+- 自己的 window-sparse2048/no-cache：229.063s，SSIM 0.766 / LPIPS 0.372，FAIL。
+- 全量 bf16 residual：OOM；全量 fp8 residual：仍 OOM；CPU residual：AIMDO access violation；mid20/mid5 未形成有效结果。
+- 结论：长序列 residual cache 不可扩展，已放弃。新增 `cache_budget_mb` 安全闸，超预算 block 自动 exact，避免 OOM。
+
+### CO + 8-step Turbo LoRA exact-backend A/B
+
+固定条件：CO H3、8-step Turbo LoRA `strength_model=1.0`、DualClock 8 NFE / video shift 12 / audio shift 3、seed 42、两张参考图、1344×768 / 124 帧。候选图只切 attention backend、输出前缀并增加统计节点。
+
+| 臂 | elapsed | SSIM | PSNR | LPIPS | attention 统计 | 结论 |
+|---|---:|---:|---:|---:|---|---|
+| SDPA baseline | 398.875s | 1.0000 | inf | 0 | — | 基线 |
+| Kitchen exact | 212.688s | 0.8667 | 25.52dB | 0.1133 | total=400 exact=400 fallback=0 | FAIL |
+| Sage exact | 208.688s | 0.8136 | 23.53dB | 0.1573 | total=400 exact=400 fallback=0 | FAIL |
+
+结论：两个 exact backend 都有约 47% 提速，但均不满足 SSIM≥0.99 / PSNR≥36dB / LPIPS≤0.02。H3 exact-backend 主线保留 SDPA，不放宽门槛。
+
+质量日志：`I:\tmp\nosession-20261125\lora8_baseline_kitchen.quality.txt`、`I:\tmp\nosession-20261125\lora8_baseline_sage.quality.txt`。
+
+### H3 StaticKV instrumentation-only
+
+- 固定条件同上，只增加 `StaticKVPatch(mode=instrument)` 与统计节点。
+- elapsed：385.922s；统计：`calls=8 blocks=400 static_rows=37 active_rows=37710 cache_hits=0 cache_misses=0 cache_bytes=0 step=7 status=instrumented`。
+- 视频验收：baseline 与候选均为 124 帧，逐帧 framemd5 完全一致，hash 差异 0 行。
+- 音频：压缩 AAC 字节不同；解码 PCM `mean_abs=0.000113 / max_abs=0.00114`，量级为编码噪声。instrumentation wrapper 单测证明 block output 逐元素不变。
+- 结论：instrumentation-only 真机接线通过，可进入 active-only static K/V reuse；本轮不宣称提速。
+
+### H3 active-only static K/V reuse（失败）
+
+- 固定条件同上，只切 `StaticKVPatch(mode=reuse, refresh_every=2)`。
+- elapsed：375.890s，相对 SDPA baseline 398.875s 快约 5.8%。
+- 统计：`calls=8 blocks=400 static_rows=37 active_rows=37710 cache_hits=200 cache_misses=200 cache_bytes=53043200 step=7 status=active_reuse`。
+- 画质：SSIM 0.8008 / PSNR 23.31dB / LPIPS 0.1701，严格门 FAIL。
+- 结论：跨步复用静态 K/V 会改变 H3 输出，不能作为近无损路线。ComfyUI 节点恢复 instrumentation-only；active-only 实现仅保留为实验代码，不对外暴露。
+
+### H3 modulation profiling
+
+- 当前宿主真实 forward，8 calls：`forward_ms=318080.750`、`time_embedding_ms=132.903`、`adaln_ms=46.883`、`modulation_ms=179.785`、`ratio=0.000565`。
+- time embedding / AdaLN 合计占比 **0.0565%**，低于 3% 门槛，跳过 modulation cache。
+- profiling 输出与新 SDPA baseline 的 124 帧哈希完全一致。
+
+### H3 VAE tiling A/B
+
+- 新 SDPA baseline：365.062s，文件 `baseline_sdpa_00002-audio.mp4`。
+- `VAEDecodeTiled(tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)`：366.328s。
+- 124 帧哈希完全一致；SSIM 1.0000 / PSNR inf / LPIPS 0.0000。
+- 无端到端提速，不保留。源码 `MiniMaxH3VideoVAE.decode_tiled()` 直接调用 `decode()`，节点参数不改变 H3 VAE 实现。
+- 旧 `baseline_sdpa_00001` 与当前宿主数值路径漂移，后续 A/B 不再使用。
+
+### H3 Ref2V 接线修正与 reference-only K/V（失败）
+
+- 发现 ComfyUI v3 Autogrow API 必须使用扁平 dotted key：`ref_images.ref_image_0/1`。嵌套 `ref_images` dict 会被忽略，旧 CO Ref2V 基线实际只跑 text/audio/video。
+- 修正后真实 Ref2V baseline：419.734s；layout：text 1446 / ref_img 1393 / audio 414 / video 37296。
+- reference-only candidate：408.140s，快约 2.8%；`cache_hits=200 cache_misses=200 cache_bytes=1997004800 status=reference_reuse`。
+- 画质：SSIM 0.7127 / PSNR 18.15dB / LPIPS 0.2815，严格门 FAIL。
+- 结论：跨步缓存 pinned reference K/V 仍会显著改变 H3 输出。ComfyUI 节点恢复 instrumentation-only；reference-only 实现仅保留为实验代码。
+
+### H3 dynamic VBAR weight streaming（无可靠提速）
+
+- 同进程、同 free/reload 顺序，唯一变量 `prefetch_dynamic_vbars`。
+- Pair 1：baseline 420.172s，candidate 411.329s；124 帧哈希一致，SSIM 1 / PSNR inf / LPIPS 0。
+- Pair 2：baseline 411.719s，candidate 412.031s；124 帧哈希一致，SSIM 1 / PSNR inf / LPIPS 0。
+- 结论：输出质量保持，但 2.1% 的首轮提速在反向顺序复跑中消失，属于运行时噪声，无可归因提速。临时 `WeightStreamingPatch` 已删除。
+- 跨进程 async-offload 2/4 对照存在宿主重启数值漂移，未采用为结论；后续实验必须同进程对照。
+
+### 修正 Ref2V 同进程 Kitchen/Sage 重测
+
+- 固定 corrected Ref2V、CO H3、8-step Turbo LoRA、DualClock 8/12/3、seed 42、两张真实 DiT reference 图。
+- SDPA baseline：446.734s。
+- Kitchen exact：241.765s，约 1.85×；SSIM 0.7534 / PSNR 19.75dB / LPIPS 0.2323，FAIL。
+- Sage exact：260.594s，约 1.71×；SSIM 0.7259 / PSNR 18.83dB / LPIPS 0.2578，FAIL。
+- 两者统计均 `total=400 exact=400 fallback=0 kernel_error=0`。结论：即使修正 reference 接线，Kitchen/Sage 仍不能过严格画质门，H3 exact-backend 主线保留 SDPA。
+
+### CodecOPSD H3 LoRA + H.264 pruning
+
+- LoRA 转换为 ComfyUI fused QKV（rank384 block-diagonal、alpha384、SwiGLU gate/value swap），可加载到 CO H3。
+- Windows H.264 reader 与 pruning patch 成功加载；两张参考图 kept 24.6% / 41.7%，drop 75.4% / 58.3%。
+- elapsed：464.125s，相对 corrected baseline 419.734s 更慢。
+- 画质：SSIM 0.5772 / PSNR 14.06dB / LPIPS 0.4934，严格门 FAIL。
+- 当前组合未剪 VLM vision tokens，并叠加 Turbo LoRA；官方推荐组合是 CodecOPSD LoRA + FastH3-Omni，后续应先消除 LoRA 冲突再判断方法本身。
+- 去 Turbo 消融：candidate 412.578s，同条件无 LoRA baseline 413.969s；SSIM 0.6141 / PSNR 14.59dB / LPIPS 0.4408，仍 FAIL。结论：不是双 LoRA 冲突，而是 CO Hybrid/8-step/缺少 VLM pruning 与官方 CodecOPSD 训练配置不兼容。
+
+## 论文/本地节点复核结论
+
+- DiTFastAttn 正式校准不是 attention probe：它对每个 block、每个 step 试候选方法，用**整段 transformer 输出**与 raw full 输出比较，再保存逐层逐步计划。
+- ComfyUI 核心 `BlockSparseAttention` 默认 `min_tokens=12288`、`extra_tokens=256`；之前漏掉这些安全余量。
+- 本地加速节点分四类：token merge/prune（ToMe/Veda）、block routing（SLA/Sol/Spark/FlashVSR）、时空上下文切块（ContextWindows/H3 Tiled/FlashVSR tile）、step/block cache（H3 Cache/TeaCache）。不能混为一谈。
+- ToMe 确实减少 Q/K/V token，但 MOSS 无 `original_shape`，且 4k token 下 matching 吃掉收益。
+- H3 spatial tile 是成熟 token 切块实现，但该 6-step 图像负载实测画质失败，不能因“行业共识”直接采用。
+
+## 质量门文件
+
+- `moss_window_sparse.quality.json`
+- `moss_window_sparse_clean.quality.json`
+- `moss_custom_t005.quality.json`
+- `moss_balanced.quality.json`
+- `moss_tome05.quality.json`
+- `h3_safe_fallback.quality.json`
+- `h3_sol_t035_failed.quality.json`
+- `h3_preview_failed.quality.json`
+- `h3_calibration_tracer_plan.quality.json`
+- `h3_calibration_full_plan.quality.json`
+- `h3_calibration_full_plan_noclone.quality.json`

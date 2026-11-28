@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+runs/
+artifacts/
+*.mp4
+*.png
+*.wav
+*.pt
+*.pth
+*.safetensors
