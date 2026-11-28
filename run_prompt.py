@@ -111,10 +111,18 @@ def _free(base: str):
     request_json(base + "/free", {"unload_models": True, "free_memory": True})
 
 
+# The ComfyUI worker processes the free_memory flag only after its blocking
+# queue.get() returns (i.e. after a task finishes or the GC timeout elapses).
+# Wait for that to happen before submitting so e.reset() actually clears the
+# node-output cache and the run is a true cold compute (not a cache hit).
+_FREE_SETTLE_S = 12.0
+
+
 def run_once(base: str, prompt_path: Path, timeout: float, free_before: bool, free_after: bool,
              gpu: GpuSampler) -> dict:
     if free_before:
         _free(base)
+        time.sleep(_FREE_SETTLE_S)
     prompt = json.loads(prompt_path.read_text(encoding="utf-8"))
     submitted = request_json(
         base + "/prompt", {"prompt": prompt, "client_id": "collaborative-ab"}, timeout=60
