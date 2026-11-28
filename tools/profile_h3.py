@@ -21,6 +21,7 @@ import argparse
 import asyncio
 import json
 import time
+import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
@@ -44,9 +45,13 @@ _NODE_STAGE = {
 def _post(url: str, payload, timeout=60):
     data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        body = resp.read()
-        return json.loads(body) if body else {}
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            body = resp.read()
+            return json.loads(body) if body else {}
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"HTTP {error.code} from {url}: {detail}") from error
 
 
 def _get(url: str, timeout=30):
@@ -100,7 +105,7 @@ def _inject_profiler(api: dict, backend: str, profile_output: Path) -> str:
     }
     # redirect the model consumer of the backend node to the profiler
     for node in api.values():
-        if node.get("class_type") == "DiTFastAttnPatch" and node is not api[new_id]:
+        if node is api[new_id]:
             continue
         inputs = node.get("inputs", {})
         for key, val in list(inputs.items()):

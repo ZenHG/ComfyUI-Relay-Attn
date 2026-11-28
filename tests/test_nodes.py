@@ -572,5 +572,37 @@ class NodeTests(unittest.TestCase):
         self.assertEqual(patched.model_options[nodes.RUNTIME_KEY].total, 3)
 
 
+    def test_step_backends_selects_per_step_exact_backend(self):
+        model = FakeModel()
+        sdpa = lambda q, k, v, heads, **kwargs: q + 1
+        kitchen = lambda q, k, v, heads, **kwargs: q + 2
+
+        def fake_backend(name):
+            return {"sdpa": sdpa, "kitchen": kitchen}[name]
+
+        with patch.object(nodes, "get_exact_backend", side_effect=fake_backend):
+            with patch.object(nodes, "get_approximate_backend", return_value=sdpa):
+                patched = nodes.DiTFastAttnPatch().patch(
+                    model,
+                    exact_backend="sdpa",
+                    approximate_backend="window_sparse",
+                    topk=0.25,
+                    min_tokens=1048576,
+                    cache_mode="none",
+                    probe_count=0,
+                    step_backends="sdpa,kitchen,kitchen,sdpa",
+                )[0]
+        q = torch.zeros(1, 256, 256, dtype=torch.bfloat16)
+        schedule = torch.tensor([1.0, 0.8, 0.6, 0.4, 0.0])
+        results = []
+        for step, sig in enumerate([1.0, 0.8, 0.6, 0.4]):
+            options = {"sigmas": torch.tensor([sig]), "sample_sigmas": schedule, "block_index": 0}
+            results.append(patched.override(q, q, q, 2, transformer_options=options))
+        torch.testing.assert_close(results[0], q + 1)  # step0 sdpa
+        torch.testing.assert_close(results[1], q + 2)  # step1 kitchen
+        torch.testing.assert_close(results[2], q + 2)  # step2 kitchen
+        torch.testing.assert_close(results[3], q + 1)  # step3 sdpa
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -100,6 +100,7 @@ class DiTFastAttnPatch:
             "optional": {
                 "profile": ("BOOLEAN", {"default": False}),
                 "profile_output": ("STRING", {"default": ""}),
+                "step_backends": ("STRING", {"default": ""}),
             },
         }
 
@@ -141,6 +142,7 @@ class DiTFastAttnPatch:
         cache_budget_mb=4096,
         profile=False,
         profile_output="",
+        step_backends="",
     ):
         quality_mode = str(quality_mode)
         if quality_mode == "strict":
@@ -172,6 +174,8 @@ class DiTFastAttnPatch:
         raw_plan = parse_plan_text(str(plan_json)) if not calibrate else {}
 
         exact_fn = get_exact_backend(exact_backend)
+        step_backend_names = [s.strip() for s in str(step_backends).split(",") if s.strip()]
+        step_backend_fns = {name: get_exact_backend(name) for name in dict.fromkeys(step_backend_names)}
         approximate_fn = get_approximate_backend(
             approximate_backend,
             topk=float(topk),
@@ -237,6 +241,11 @@ class DiTFastAttnPatch:
                 runtime.last_reason = "no_schedule"
                 return exact_fn(q, k, v, heads, mask=mask, **kwargs)
             step_index, total_steps = tracked
+            exact_fn_step = (
+                step_backend_fns[step_backend_names[step_index]]
+                if 0 <= step_index < len(step_backend_names)
+                else exact_fn
+            )
             ensure_schedule(total_steps)
             if tracker.just_reset:
                 schedule.reset()
@@ -280,7 +289,7 @@ class DiTFastAttnPatch:
                     k,
                     v,
                     heads,
-                    exact_fn,
+                    exact_fn_step,
                     measured_approximate,
                     block_index=block_index,
                     step_index=step_index,
@@ -292,7 +301,7 @@ class DiTFastAttnPatch:
                 runtime.fallback += 1
                 runtime.exact += 1
                 runtime.last_reason = "backend_ineligible"
-                return exact_fn(q, k, v, heads, mask=mask, **kwargs)
+                return exact_fn_step(q, k, v, heads, mask=mask, **kwargs)
             except Exception:
                 runtime.kernel_error += 1
                 if strict:
@@ -300,7 +309,7 @@ class DiTFastAttnPatch:
                 runtime.fallback += 1
                 runtime.exact += 1
                 runtime.last_reason = "kernel_error"
-                return exact_fn(q, k, v, heads, mask=mask, **kwargs)
+                return exact_fn_step(q, k, v, heads, mask=mask, **kwargs)
 
             if not calibrating and not force_full and "residual_window" in method and probe_count > 0:
                 error, probes = probe_relative_error(
@@ -309,7 +318,7 @@ class DiTFastAttnPatch:
                     v,
                     heads,
                     out,
-                    exact_fn,
+                    exact_fn_step,
                     probe_count,
                     mask=None,
                     **kwargs,
@@ -321,7 +330,7 @@ class DiTFastAttnPatch:
                     runtime.fallback += 1
                     runtime.exact += 1
                     runtime.last_reason = "quality_gate"
-                    exact_out = exact_fn(q, k, v, heads, mask=mask, **kwargs)
+                    exact_out = exact_fn_step(q, k, v, heads, mask=mask, **kwargs)
                     if cache_mode == "residual" and method == "residual_window":
                         try:
                             window = measured_approximate(q, k, v, heads, mask=None, **kwargs)
