@@ -219,7 +219,7 @@ class DiTFastAttnPatch:
             nonlocal schedule, calibrating
             q, k, v = _unwrap(q), _unwrap(k), _unwrap(v)
             transformer_options = kwargs.get("transformer_options") or {}
-            tracked = tracker.update(transformer_options)
+            tracked = tracker.read_in_block(transformer_options)
             if tracked is None:
                 runtime.total += 1
                 runtime.exact += 1
@@ -229,6 +229,7 @@ class DiTFastAttnPatch:
             ensure_schedule(total_steps)
             if tracker.just_reset:
                 schedule.reset()
+                tracker.just_reset = False
 
             block_index = transformer_options.get("block_index")
             tokens = q.shape[2] if q.ndim == 4 else q.shape[1]
@@ -310,14 +311,15 @@ class DiTFastAttnPatch:
                     runtime.exact += 1
                     runtime.last_reason = "quality_gate"
                     exact_out = exact_fn(q, k, v, heads, mask=mask, **kwargs)
-                    try:
-                        window = measured_approximate(q, k, v, heads, mask=None, **kwargs)
-                        schedule.cache_residual(block_index, exact_out, window)
-                        runtime.residual_cache += 1
-                    except Exception:
-                        runtime.kernel_error += 1
-                        if strict:
-                            raise
+                    if cache_mode == "residual" and method == "residual_window":
+                        try:
+                            window = measured_approximate(q, k, v, heads, mask=None, **kwargs)
+                            schedule.cache_residual(block_index, exact_out, window)
+                            runtime.residual_cache += 1
+                        except Exception:
+                            runtime.kernel_error += 1
+                            if strict:
+                                raise
                     return exact_out
                 runtime.quality_pass += 1
 
@@ -339,6 +341,15 @@ class DiTFastAttnPatch:
         override.container_function = container_function
         patched = model.clone()
         patched.set_model_optimized_attention(override)
+        if hasattr(patched, "set_model_unet_function_wrapper"):
+            def unet_step_wrapper(model_function, params):
+                c = params.get("c") or {}
+                options = c.get("transformer_options")
+                if isinstance(options, dict):
+                    tracker.on_step_begin(options)
+                return model_function(params["input"], params["timestep"], **c)
+
+            patched.set_model_unet_function_wrapper(unet_step_wrapper)
         patched.model_options[RUNTIME_KEY] = runtime
         if calibrate:
             diffusion_model = patched.get_model_object("diffusion_model")

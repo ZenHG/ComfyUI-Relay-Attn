@@ -493,6 +493,84 @@ class NodeTests(unittest.TestCase):
         self.assertIn("status=instrumented", values[7])
         self.assertTrue(runtime.reset_called)
 
+    def test_cache_mode_none_fallback_skips_second_approx_and_residual_cache(self):
+        model = FakeModel()
+        exact = lambda q, k, v, heads, **kwargs: q * 2
+        approx_calls = 0
+
+        def approximate(q, k, v, heads, **kwargs):
+            nonlocal approx_calls
+            approx_calls += 1
+            return q * 3
+
+        with patch.object(nodes, "get_exact_backend", return_value=exact):
+            with patch.object(nodes, "get_approximate_backend", return_value=approximate):
+                patched = nodes.DiTFastAttnPatch().patch(
+                    model,
+                    exact_backend="sdpa",
+                    approximate_backend="window_sparse",
+                    topk=0.25,
+                    window_size=128,
+                    tau=1.0,
+                    exact_layers="",
+                    min_tokens=128,
+                    probe_count=4,
+                    quality_threshold=0.01,
+                    strict=True,
+                    cache_mode="none",
+                )[0]
+        q = torch.randn(1, 256, 256, dtype=torch.bfloat16)
+        schedule = torch.tensor([1.0, 0.7, 0.3, 0.0])
+        current = torch.tensor([1.0])
+        options = {"sigmas": current, "sample_sigmas": schedule, "block_index": 0}
+        patched.override(q, q, q, 2, transformer_options=options)
+        current[0] = 0.7
+        out = patched.override(q, q, q, 2, transformer_options=options)
+        torch.testing.assert_close(out, q * 2)
+        runtime = patched.model_options[nodes.RUNTIME_KEY]
+        self.assertEqual(approx_calls, 1)
+        self.assertEqual(runtime.residual_cache, 0)
+        self.assertEqual(runtime.quality_fallback, 1)
+
+    def test_unet_step_wrapper_caches_step_for_all_blocks(self):
+        class WrapperModel(FakeModel):
+            def __init__(self):
+                super().__init__()
+                self.unet_wrapper = None
+
+            def clone(self):
+                c = WrapperModel()
+                c.model_options = {**self.model_options}
+                return c
+
+            def set_model_unet_function_wrapper(self, wrapper):
+                self.unet_wrapper = wrapper
+
+        model = WrapperModel()
+        exact = lambda q, k, v, heads, **kwargs: q
+        with patch.object(nodes, "get_exact_backend", return_value=exact):
+            with patch.object(nodes, "get_approximate_backend", return_value=exact):
+                patched = nodes.DiTFastAttnPatch().patch(
+                    model,
+                    exact_backend="sdpa",
+                    approximate_backend="window_sparse",
+                    topk=0.25,
+                )[0]
+        self.assertIsNotNone(patched.unet_wrapper)
+        q = torch.randn(1, 256, 256, dtype=torch.bfloat16)
+        schedule = torch.tensor([1.0, 0.5, 0.0])
+        options = {"sigmas": torch.tensor([1.0]), "sample_sigmas": schedule}
+
+        def fake_model_fn(x, t, **c):
+            for blk in range(3):
+                c["transformer_options"]["block_index"] = blk
+                patched.override(q, q, q, 2, transformer_options=c["transformer_options"])
+            return x
+
+        patched.unet_wrapper(fake_model_fn, {"input": q, "timestep": None, "c": {"transformer_options": options}})
+        self.assertEqual(options["_collab_step"], (0, 2))
+        self.assertEqual(patched.model_options[nodes.RUNTIME_KEY].total, 3)
+
 
 if __name__ == "__main__":
     unittest.main()

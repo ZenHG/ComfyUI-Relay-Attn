@@ -32,6 +32,19 @@ class ProbeLayoutTests(unittest.TestCase):
         self.assertEqual(probes, 2)
         self.assertAlmostEqual(error, 1.0, places=6)
 
+    def test_select_probe_indices_is_monotonic_unique_and_zero_sync(self):
+        import inspect
+        from residual import select_probe_indices
+
+        src = inspect.getsource(select_probe_indices)
+        self.assertNotIn(".unique(", src)
+        idx = select_probe_indices(40549, 128)
+        self.assertEqual(idx.numel(), 128)
+        self.assertTrue(bool((idx[1:] > idx[:-1]).all()))
+        self.assertEqual(int(idx[0]), 0)
+        self.assertEqual(int(idx[-1]), 40548)
+        self.assertEqual(select_probe_indices(100, 1).tolist(), [0])
+
 
 if __name__ == "__main__":
     unittest.main()

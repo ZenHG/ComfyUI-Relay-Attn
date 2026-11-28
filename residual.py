@@ -12,7 +12,11 @@ def select_probe_indices(tokens: int, count: int) -> torch.Tensor:
         return torch.empty(0, dtype=torch.long)
     if count >= tokens:
         return torch.arange(tokens, dtype=torch.long)
-    return torch.linspace(0, tokens - 1, count).round().long().unique()
+    if count == 1:
+        return torch.zeros(1, dtype=torch.long)
+    return torch.floor(
+        torch.arange(count, dtype=torch.float64) * (tokens - 1) / (count - 1)
+    ).long()
 
 
 def relative_l2(a: torch.Tensor, b: torch.Tensor) -> float:

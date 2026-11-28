@@ -43,6 +43,19 @@ class StepTracker:
         self.last_sigma = None
         self.just_reset = False
 
+    def on_step_begin(self, transformer_options):
+        """Update step state once per denoising step outside hot block loops."""
+        result = self.update(transformer_options)
+        if isinstance(transformer_options, dict):
+            transformer_options["_collab_step"] = result
+        return result
+
+    def read_in_block(self, transformer_options):
+        """O(1) zero-sync step lookup inside transformer block loops."""
+        if isinstance(transformer_options, dict) and "_collab_step" in transformer_options:
+            return transformer_options["_collab_step"]
+        return self.update(transformer_options)
+
     def update(self, transformer_options):
         self.just_reset = False
         if not transformer_options:

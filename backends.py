@@ -13,6 +13,11 @@ from einops import rearrange
 from comfy.ldm.modules import attention as comfy_attention
 
 try:
+    from .core.contracts import pause_malloc_graph
+except ImportError:  # standalone source-tree tests
+    from core.contracts import pause_malloc_graph
+
+try:
     import comfy_kitchen
 except Exception:  # optional dependency
     comfy_kitchen = None
@@ -59,15 +64,16 @@ def _window_block_mask(seq_len: int, window_size: int, batch: int, heads: int, d
     cached = _WINDOW_BLOCK_MASK_CACHE.get(key)
     if cached is not None:
         return cached
-    q_blocks = (seq_len + 127) // 128
-    k_blocks = (seq_len + 63) // 64
-    q_index = torch.arange(q_blocks, device=device).unsqueeze(1)
-    k_index = torch.arange(k_blocks, device=device).unsqueeze(0)
-    q_start, q_end = q_index * 128, (q_index + 1) * 128
-    k_start, k_end = k_index * 64, (k_index + 1) * 64
-    allowed = (k_end > q_start - window_size) & (k_start < q_end + window_size)
-    mask = allowed.to(torch.int8).unsqueeze(0).unsqueeze(0)
-    mask = mask.expand(batch, heads, -1, -1).contiguous()
+    with pause_malloc_graph():
+        q_blocks = (seq_len + 127) // 128
+        k_blocks = (seq_len + 63) // 64
+        q_index = torch.arange(q_blocks, device=device).unsqueeze(1)
+        k_index = torch.arange(k_blocks, device=device).unsqueeze(0)
+        q_start, q_end = q_index * 128, (q_index + 1) * 128
+        k_start, k_end = k_index * 64, (k_index + 1) * 64
+        allowed = (k_end > q_start - window_size) & (k_start < q_end + window_size)
+        mask = allowed.to(torch.int8).unsqueeze(0).unsqueeze(0)
+        mask = mask.expand(batch, heads, -1, -1).contiguous()
     _WINDOW_BLOCK_MASK_CACHE[key] = mask
     return mask
 
