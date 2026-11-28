@@ -3,11 +3,22 @@
 Markdown
 # ComfyUI-CollaborativeAttention · 通天之路工业级研发、测试与验收总计划（RD*_PLAN v2.2）*
 
-*> *版本*：*v2.2（2026-11-28 M0/M1/1.5 步/2 步全实测标定 & M2A 整合封版）**
+*> *版本*：*v2.2.1（2026-11-29 口径严审校准：实测/推导/假设剥离）**
 *> *文档性质*：唯一工程实施与验收总纲（Single Source of Truth）。*
 *> *代码真源*：`H:\ComfyUI-CollaborativeAttention`（ComfyUI 通过 NTFS Directory Junction `I:\ComfyUI\custom_*nodes\ComfyUI-CollaborativeAttention` 挂载）。
 > *历史全账*：`H:\DSH\Wiki\ComfyUI协同加速器-H3探索路线与实测全账.md`（92 张图 / 97 次实测 / 31 份质量报告完整归档）。
-> *证据口径*：`[资料]` 外部论文/源码；`[实测]` 本机可复跑观测值；`[综合]` / `[推导]` 基于前两者的工程推导。
+> *证据口径*：`[资料]` 外部论文/源码；`[实测]` 本机已复跑观测值；`[推导·待实测]` 数学/代码推算；`[待验假设]` 尚未证伪的根因假说；`[目标·待验]` 阶段预期指标。
+
+
+---
+
+## §0 · v2.2.1 口径裁决（2026-11-29，覆盖全文）
+
+1. **Drift 根因降级为 [待验假设]**：`--disable-smart-memory` 下 Qwen3-VL 与 H3 分阶段加载/卸载，简单体积求和（20.97+18=39GB>32GB）不成立。+22s→+41s 单调变慢列 3 候选待证伪：①Windows Standby/分页；②磁盘预读抖动；③分配器/AIMDO 碎片。待 run_prompt `sample_host_memory_mb()` 与 M4A-0 实测判定，测前不做归因。
+2. **身份门定为硬性双过（AND）**：正式档必须 DINOv2 掉幅≤0.02 AND CLIP-I 掉幅≤0.02（人像+场景均达标）。依据：全稀疏 CLIP-I(-0.0019) 没抓出 DINOv2 scene(+0.0262) 的结构漂移；warmup1 已实测双过，证明双过必要且可达。
+3. **验收基准锁死 warmup1（1.97×，轨B全过）为唯一正式档（Standard Tier）**；全稀疏（2.25×）因运动 0.839 + DINOv2 scene 0.026 FAIL，仅归 Speed/Preview 非交付档。
+4. **未实测收益全部打标 [目标·待验]/[推导·待实测]**：M2A ~195-220s、Step0-Kitchen 省24.5s、reblock reuse2 省6-10s、chunked del 降672MiB、M4A-1 省4-8s、M4A-2 省50-80s。
+5. **M2A 状态改为「L0 绿 · 待 L1/L2/L3 真机过门才封板」**：官方 warmup1 已过轨B ≠ 我方 content_reblock 已过门（仅 L0 绿）。封板前置 5 硬门：L0全绿→L1峰值/泄漏→L2乱序step3→7→0+锚点→我方L3 ABA(身份AND)+MOSS回归。
 
 ---
 
