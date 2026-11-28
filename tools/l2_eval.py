@@ -114,7 +114,37 @@ def _metrics_for_stream(ref_x, ref_v, cand_v, sigma: float) -> dict:
     }
 
 
-def compare(ref_dir: Path, cand_dir: Path, out_path: Path | None) -> dict:
+
+def self_check_ref(ref_dir: Path, live_dir: Path, tol: float = 1e-4) -> dict:
+    """Assert a disk ref snapshot is drift-free vs a same-process live all_exact.
+
+    Returns {"ok": bool, "max_rel_l2": float, "detail": {...}}. A cross-process
+    ComfyUI restart perturbs the numeric path (red line #5); this gate blocks any
+    report built on a ref that differs from a live exact run by >= tol.
+    """
+    worst = 0.0
+    detail = {}
+    for p in sorted(ref_dir.glob("step*.pt")):
+        live = live_dir / p.name
+        if not live.exists():
+            detail[p.name] = "missing_live"
+            worst = float("inf")
+            continue
+        a = torch.load(p, map_location="cpu")
+        b = torch.load(live, map_location="cpu")
+        step_rel = 0.0
+        for i in range(min(len(a["output"]), len(b["output"]))):
+            step_rel = max(step_rel, _rel_l2(a["output"][i], b["output"][i]))
+        detail[p.name] = step_rel
+        worst = max(worst, step_rel)
+    return {"ok": worst < tol, "max_rel_l2": worst, "detail": detail}
+
+def compare(ref_dir: Path, cand_dir: Path, out_path: Path | None, live_ref: Path | None = None) -> dict:
+    if live_ref is not None:
+        chk = self_check_ref(ref_dir, live_ref)
+        if not chk["ok"]:
+            raise SystemExit(f"DRIFT BLOCK: ref vs live all_exact max_rel_l2={chk['max_rel_l2']:.6f} >= 1e-4 ({chk['detail']}); refusing to report. Re-capture baseline+candidate in ONE process.")
+        print(f"[drift-gate] ref vs live all_exact max_rel_l2={chk['max_rel_l2']:.2e} OK")
     steps = sorted(int(p.stem.replace("step", "")) for p in ref_dir.glob("step*.pt"))
     per_step = {}
     all_pass = True
@@ -183,6 +213,7 @@ def main() -> None:
     m.add_argument("--ref", type=Path, required=True)
     m.add_argument("--cand", type=Path, required=True)
     m.add_argument("--out", type=Path, default=None)
+    m.add_argument("--live-ref", type=Path, default=None, help="same-process live all_exact dir; drift gate asserts ref vs live RelL2<1e-4")
 
     args = parser.parse_args()
     if args.cmd == "capture":
@@ -190,7 +221,7 @@ def main() -> None:
         print(json.dumps({k: res[k] for k in ("backend", "steps", "snapshots", "elapsed_seconds")},
                          ensure_ascii=False, indent=2))
         raise SystemExit(0 if res["status"].get("status_str") == "success" else 1)
-    report = compare(args.ref, args.cand, args.out)
+    report = compare(args.ref, args.cand, args.out, live_ref=args.live_ref)
     _print_report(report)
     raise SystemExit(0 if report["passed"] else 1)
 
