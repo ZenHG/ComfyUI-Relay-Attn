@@ -188,15 +188,22 @@ def _onset_envelope(x: np.ndarray, sr: int, fps: int) -> np.ndarray:
     return _frame_rms(x, hop, hop)
 
 
-def _xcorr_lag_frames(ref_env: np.ndarray, cand_env: np.ndarray, fps: int) -> int:
+def _xcorr_lag_frames(ref_env: np.ndarray, cand_env: np.ndarray, fps: int,
+                      search_frames: int = 5) -> int:
     n = min(ref_env.size, cand_env.size)
     if n < 3:
         return 0
     a = ref_env[:n] - ref_env[:n].mean()
     b = cand_env[:n] - cand_env[:n].mean()
     corr = np.correlate(b, a, mode="full")
-    lag = int(np.argmax(corr) - (n - 1))
-    return int(round(lag))
+    center = n - 1
+    # Ambient audio has a broad multi-peak xcorr; a naive global argmax picks a
+    # spurious side lobe. Restrict to a physically plausible AV-sync window
+    # (perceptible desync is >> 200 ms) so the true zero-lag peak wins.
+    lo = max(0, center - search_frames)
+    hi = min(corr.size, center + search_frames + 1)
+    local = int(np.argmax(corr[lo:hi])) + lo
+    return int(round(local - center))
 
 
 def _highpass(x: np.ndarray, sr: int, cutoff: float) -> np.ndarray:
