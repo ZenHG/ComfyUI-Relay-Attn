@@ -68,6 +68,7 @@ class AnchorCapture:
         diffusion_model = model.get_model_object("diffusion_model")
         original_forward = diffusion_model._forward
         capture = self
+        self._model = model
 
         def capturing_forward(self, x, timestep, context, transformer_options={}, *args, **kwargs):
             tracked = capture.tracker.update(transformer_options)
@@ -95,6 +96,13 @@ class AnchorCapture:
 
     def _record(self, step: int, x, out, sigma: float):
         rec = {"step": step, "sigma": sigma, "input": _clone_cpu(x), "output": _clone_cpu(out)}
+        model = getattr(self, "_model", None)
+        if model is not None:
+            sink = model.model_options.get("canonical_block_sparse_runtime")
+            if sink is not None:
+                rec["telemetry"] = {"total": sink.total, "exact": sink.exact,
+                                    "approximate": sink.approximate, "fallback": sink.fallback,
+                                    "kernel_error": sink.kernel_error, "reason": sink.last_reason}
         self.records.append(rec)
         if self.capture_dir is not None:
             torch.save(rec, self.capture_dir / f"step{step}.pt")

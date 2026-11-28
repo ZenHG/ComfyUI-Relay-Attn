@@ -1145,3 +1145,21 @@ if __name__ == "__main__":
 ### B.5 下一步（口径 A 已裁决，进入 L2）
 - 跑 L2 三臂（Arm A/B/C × raster_direct/morton3d），盯 `audio_x0_rel_l2 < 0.045`（音频 BF16 Exact-Sink 保护）。
 - **回退 B（记录）**：若 L2/L3 不理想 → spark_attn chunk 分块 或 M2B `block_sparse_sage2`。
+
+### B.6 M2A L2 实测（同进程，2026-11-29）
+> 关键自审修正：首轮 L2 因 baseline 与候选在**不同 ComfyUI 进程**捕获，触发红线 #5 跨进程数值漂移（精确步 RelL2=0.028）。改为**同进程**重捕 baseline→候选后，精确步 RelL2=0.00000（代码正确性确认）。
+
+| 臂 | layout | topk | step3 video v/x0 | step5 video v/x0 | step3 audio x0 | step5 audio x0 | 判定 |
+|---|---|---:|---:|---:|---:|---:|---|
+| A | raster_direct | 0.20 | 0.143/0.189 | 0.076/0.092 | 0.116 | 0.066 | ❌ |
+| A | morton3d | 0.30 | 0.101/0.133 | 0.053/0.064 | 0.082 | 0.066 | ❌ |
+
+- 精确步（0/7 SDPA）`RelL2=0.00000` ✅（M2A 接线正确，L0 逐元素等价 + 真实跑精确步零误差双重确认）。
+- **spark 步 video 误差过大**：topk 0.20→0.30 + morton3d 仅把 step3 video v_rel_l2 从 0.143 降到 0.101，仍远超 0.045 门；要过门需 topk≈0.5+（失去加速意义）。
+- **音频（本应 BF16 Exact-Sink）持续 0.07–0.12 超标**：说明 `spark_attn` 的 sink 未有效保护 414-token 音频查询行（sink_q 语义/范围待核），是 spark 路线的独立缺陷。
+- **裁决：M2A spark 主线 L2 不过门 → 触发 §7 止损，转回退 B**（`block_sparse_sage2` 或 chunked spark），或审查 spark_attn sink_q 语义后再战。**不伪造绿**。
+
+### B.7 回退 B 记录（备查）
+- B1：修正 `spark_attn` 的 `sink_q` 语义（确认音频查询行被精确保护）后重测 Arm A/B/C。
+- B2：M2B `block_sparse_sage2`（BF16 Sink Q + 3D Morton + <1.1ms 粗打分），L1+L2 联合 PK M2A。
+- B3：spark chunk 分块调用压 workspace（若坚持 300MB 硬门）。
