@@ -113,6 +113,14 @@ def _frame_rms(x: np.ndarray, frame: int, hop: int) -> np.ndarray:
     return np.sqrt(np.mean(frames.astype(np.float64) ** 2, axis=1) + 1e-20)
 
 
+def _frame_peak(x: np.ndarray, frame: int, hop: int) -> np.ndarray:
+    if x.size < frame:
+        return np.array([np.max(np.abs(x)) + 1e-20])
+    n = 1 + (x.size - frame) // hop
+    idx = np.arange(frame)[None, :] + hop * np.arange(n)[:, None]
+    return np.max(np.abs(x[idx]), axis=1) + 1e-20
+
+
 def _db(x: np.ndarray) -> np.ndarray:
     return 20.0 * np.log10(np.maximum(x, 1e-12))
 
@@ -273,7 +281,10 @@ def compare_audio(
     cand_hp = _highpass(cand_m, sample_rate, 1000)
     crest_thr = float(np.max(_db(_frame_rms(ref_hp, 960, 480))))
     cand_crest = _db(_frame_rms(cand_hp, 960, 480))
-    new_crest = int(np.sum(cand_crest > crest_thr))
+    # physical floor: a "new crest" only counts if the frame is actually loud
+    # (peak > -24 dBFS); quiet-segment RMS wiggles are not audible transients.
+    cand_peak_db = _db(_frame_peak(cand_hp, 960, 480))
+    new_crest = int(np.sum((cand_crest > crest_thr) & (cand_peak_db > -24.0)))
     # narrowband tonal peak: per-frame max bin prominence over median, > 25 dB
     def _tonal_frames(x):
         if x.size < 1024:
