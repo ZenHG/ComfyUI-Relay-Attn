@@ -97,7 +97,7 @@ def _load_spark_reblock_runtime() -> tuple[Any, Any, Any, Callable[..., Any]]:
             continue  
         if backend_mod is None and hasattr(mod, "ComfySparkController") and hasattr(mod, "ComfyPackedLayout") and callable(getattr(mod, "ComfySparkConfig", None)):  
             backend_mod = mod  
-        if plan_mod is None and hasattr(mod, "build_comfy_reblock_permutations"):  
+        if plan_mod is None and callable(getattr(mod, "build_comfy_reblock_permutations", None)):  
             plan_mod = mod
 
     if backend_mod is not None and plan_mod is None:  
