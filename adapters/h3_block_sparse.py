@@ -121,7 +121,8 @@ def _load_spark_reblock_runtime() -> tuple[Any, Any, Any, Callable[..., Any]]:
             backend_mod.ComfyPackedLayout,  
             backend_mod.ComfySparkConfig,  
             backend_mod.ComfySparkController,  
-            plan_mod.build_comfy_reblock_permutations,  
+            plan_mod.build_comfy_reblock_permutations,
+            backend_mod.comfy_kitchen_spark_attention,  
         )  
         return _REBLOCK_RUNTIME_CACHE
 
@@ -155,7 +156,8 @@ def _load_spark_reblock_runtime() -> tuple[Any, Any, Any, Callable[..., Any]]:
             backend_mod.ComfyPackedLayout,  
             backend_mod.ComfySparkConfig,  
             backend_mod.ComfySparkController,  
-            plan_mod.build_comfy_reblock_permutations,  
+            plan_mod.build_comfy_reblock_permutations,
+            backend_mod.comfy_kitchen_spark_attention,  
         )  
         return _REBLOCK_RUNTIME_CACHE
 
@@ -184,7 +186,7 @@ class _ContentReblockPlanner:
     def _ensure_initialized(self) -> None:  
         if self._controller is not None:  
             return  
-        layout_cls, config_cls, controller_cls, build_fn = self._runtime_loader()  
+        layout_cls, config_cls, controller_cls, build_fn, spark_fn = self._runtime_loader()  
         layout_reuse = "q_from_k" if self.policy.reblock_layout == "q_reuse_k" else "independent"  
         config = config_cls(  
             topk_ratio=float(self.policy.default_topk_ratio),  
@@ -205,6 +207,7 @@ class _ContentReblockPlanner:
         self._layout_cls = layout_cls  
         self._controller = controller  
         self._build_fn = build_fn
+        self._spark_attn_fn = spark_fn
 
     def clear_step_cache(self) -> None:  
         """Release transient per-step GPU permutations before VAE decode or next evaluation."""  
@@ -505,45 +508,25 @@ class H3BlockSparsePatcher:
         q, k, v = self.layout_adapter.chunked_qkv_produce(  
             attn, x, rope_freqs, plan, rms_rope_fn=rms_rope  
         )  
-        topk = self.policy.topk_for_step(step_index)  
-        q_perm = q_inv = k_perm = None  
-        try:  
-            if self._reblock_planner is not None:  
-                q_perm, q_inv, k_perm, reused = self._reblock_planner.get_permutations(  
-                    q,  
-                    k,  
-                    raw_layout=raw_layout,  
-                    spec=spec,  
-                    plan=plan,  
-                    step_index=step_index,  
-                    eval_seq=eval_seq,  
-                    layer_index=layer_index,  
-                )  
-                if reused:  
-                    self.telemetry.reblock_reuses += 1  
-                else:  
-                    self.telemetry.reblock_builds += 1
-
-            out, already_native = self.kernel_fn(  
-                q,  
-                k,  
-                v,  
-                plan=plan,  
-                topk_ratio=topk,  
-                tau=self.policy.tau,  
-                reweight=self.policy.reweight,  
-                tail_granularity=self.policy.tail_granularity,  
-                anchor_dtype=self.policy.anchor_dtype,  
-                direct_output=self.policy.direct_output,  
-                query_permutation=q_perm,  
-                key_permutation=k_perm,  
-                query_inverse=q_inv,  
-            )  
-        finally:  
+        # Direct delegation to official comfy_kitchen_spark_attention (reblock + spark_attn internally).
+        self._reblock_planner._ensure_initialized()
+        packed = self._reblock_planner._packed_layout(raw_layout, spec, plan, x.device)
+        controller = self._reblock_planner._controller
+        spark_fn = self._reblock_planner._spark_attn_fn
+        if layer_index == 0:
+            print(
+                f"[M2A-CMP] q={tuple(q.shape)}/{q.dtype} contig={q.is_contiguous()} "
+                f"vtok={packed.video_tokens} vstart={packed.video_start} grid={packed.grid} "
+                f"pos_dtype={packed.video_positions.dtype} topk={controller.config.topk_ratio} "
+                f"reblock={controller.reblock_enabled} reweight={controller.reweight_enabled}",
+                flush=True,
+            )
+        try:
+            out = spark_fn(controller, q, k, v, packed, layer_index)
+        finally:
             del q, k, v
-
-        if not already_native:  
-            out = plan.from_canonical(out, seq_dim=1)  
+        if not getattr(controller, "output_in_original_layout", True):
+            out = plan.from_canonical(out, seq_dim=1)
         return attn.out_proj(out.reshape(tokens, inner))
 
     def patch(self, model: Any) -> Any:  
