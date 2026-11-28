@@ -370,6 +370,21 @@ class DiTFastAttnPatch:
             profiler = StageProfiler(profile_output or None)
             diffusion_model = patched.get_model_object("diffusion_model")
             profiler.install_blocks(diffusion_model)
+            profiler.install_model(diffusion_model)
+            # M4A-0: time prefetch_queue_pop (PCIe wait) via perf_counter (CPU-side)
+            try:
+                import comfy.model_prefetch as _mp
+                _orig_pop = _mp.prefetch_queue_pop
+                def _timed_pop(*a, **k):
+                    import time as _t
+                    t0 = _t.perf_counter()
+                    try:
+                        return _orig_pop(*a, **k)
+                    finally:
+                        profiler.totals["prefetch_s"] = profiler.totals.get("prefetch_s", 0.0) + (_t.perf_counter() - t0)
+                _mp.prefetch_queue_pop = _timed_pop
+            except Exception:
+                pass
         if hasattr(patched, "set_model_unet_function_wrapper"):
             def unet_step_wrapper(model_function, params):
                 c = params.get("c") or {}

@@ -74,8 +74,8 @@ class StageProfiler:
 
     def __init__(self, output_path: str | os.PathLike | None = None):
         self.output_path = Path(output_path) if output_path else None
-        self.totals = {"attn_s": 0.0, "linear_offload_s": 0.0, "norm_adaln_s": 0.0}
-        self.pc_totals = {"attn_s": 0.0, "linear_offload_s": 0.0, "norm_adaln_s": 0.0}
+        self.totals = {"attn_s": 0.0, "linear_offload_s": 0.0, "norm_adaln_s": 0.0, "qkv_s": 0.0, "out_s": 0.0, "final_s": 0.0, "prefetch_s": 0.0}
+        self.pc_totals = dict(self.totals)
         self.dit_sampling_s = 0.0
         self.pc_dit_sampling_s = 0.0
         self.step_count = 0
@@ -99,10 +99,19 @@ class StageProfiler:
             self._wrap_module(block, "attn", "attn_s")
             self._wrap_module(block, "mlp", "linear_offload_s")
             self._wrap_module(block, "adaln_proj", "norm_adaln_s")
+            attn = getattr(block, "attn", None)
+            if attn is not None:
+                self._wrap_module(attn, "qkv_proj", "qkv_s")
+                self._wrap_module(attn, "out_proj", "out_s")
             self._wrap_block(block)
             self._installed += 1
         self.block_count = len(blocks)
         return self._installed
+
+    def install_model(self, model) -> None:
+        """Wrap model.final_layer.forward into final_s (M4A-0)."""
+        if getattr(model, "final_layer", None) is not None:
+            self._wrap_module(model, "final_layer", "final_s")
 
     def _wrap_module(self, block, attr: str, bucket: str):
         sub = getattr(block, attr, None)
@@ -174,6 +183,12 @@ class StageProfiler:
             "pc_linear_offload_s": self.pc_totals["linear_offload_s"],
             "pc_norm_adaln_s": self.pc_totals["norm_adaln_s"],
             "pc_dit_sampling_s": self.pc_dit_sampling_s,
+            "qkv_s": self.totals["qkv_s"],
+            "out_s": self.totals["out_s"],
+            "final_s": self.totals["final_s"],
+            "prefetch_s": self.totals["prefetch_s"],
+            "sdpa_s": self.totals["attn_s"] - self.totals["qkv_s"] - self.totals["out_s"],
+            "glue_s": self.dit_sampling_s - self.totals["attn_s"] - self.totals["linear_offload_s"] - self.totals["norm_adaln_s"],
             "blocks": self.block_count,
             "steps": getattr(self, "_steps", {}),
             "stage_timings_s": {
