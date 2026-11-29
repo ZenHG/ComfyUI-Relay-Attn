@@ -18,7 +18,7 @@ from core.layer_precision import (
     parse_index_set,
     select_exact_layers_from_profile,
 )
-from layer_precision_patcher import (
+from lib.layer_precision_patcher import (
     LAYER_PRECISION_RUNTIME_KEY,
     install_layer_precision_patch,
 )

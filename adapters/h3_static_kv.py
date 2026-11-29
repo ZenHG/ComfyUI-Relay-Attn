@@ -15,10 +15,10 @@ try:
     from ..segment_kv import SegmentKVCache, SegmentKVCacheMiss
     from ..static_kv import StaticKVCache, StaticKVCacheMiss
 except ImportError:  # standalone source-tree tests
-    from backends import get_exact_backend
-    from runtime import StepTracker
-    from segment_kv import SegmentKVCache, SegmentKVCacheMiss
-    from static_kv import StaticKVCache, StaticKVCacheMiss
+    from lib.backends import get_exact_backend
+    from lib.runtime import StepTracker
+    from lib.segment_kv import SegmentKVCache, SegmentKVCacheMiss
+    from lib.static_kv import StaticKVCache, StaticKVCacheMiss
 
 _STATIC_KINDS = frozenset({"text", "cond", "cond_audio", "ref_img", "ref_audio"})
 _DYNAMIC_KINDS = frozenset({"audio", "video"})

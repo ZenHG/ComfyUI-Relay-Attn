@@ -10,7 +10,7 @@ sys.path.insert(0, r"I:\ComfyUI")
 import torch
 from comfy import conds as comfy_conds
 from comfy import utils as comfy_utils
-from context_patch import ContextWindowRuntime, context_window_calc_cond_batch
+from lib.context_patch import ContextWindowRuntime, context_window_calc_cond_batch
 
 
 def run_wrapper(x, *, tile=2, overlap=0, runtime=None):

@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import torch
-from policy import AttentionPolicy, PolicyContext, should_use_exact
+from lib.policy import AttentionPolicy, PolicyContext, should_use_exact
 
 
 def context(**overrides):

@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import torch
-from calibration import (
+from lib.calibration import (
     CandidateLoss,
     OfflineCalibrator,
     block_threshold,
@@ -48,7 +48,7 @@ class CalibrationTests(unittest.TestCase):
         self.assertEqual(choose_candidate([CandidateLoss("output_share", 0.10)], 0.05), "full")
 
     def test_offline_calibrator_selects_per_block_methods_from_whole_output(self):
-        from ditfastattn import ResidualSchedule
+        from lib.ditfastattn import ResidualSchedule
 
         schedule = ResidualSchedule(["full", "full"])
         schedule.outputs[0] = torch.tensor([10.0])
@@ -87,7 +87,7 @@ class CalibrationTests(unittest.TestCase):
             self.assertTrue(any(item["selected"] for item in payload["decisions"]))
 
     def test_candidates_use_previous_step_cache_not_current_raw_output(self):
-        from ditfastattn import ResidualSchedule
+        from lib.ditfastattn import ResidualSchedule
 
         schedule = ResidualSchedule(["full", "full"])
         schedule.outputs[0] = torch.tensor([9.0])

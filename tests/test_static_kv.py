@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import torch
 import torch.nn.functional as F
 
-from static_kv import StaticKVCache, StaticKVCacheMiss
+from lib.static_kv import StaticKVCache, StaticKVCacheMiss
 
 
 def exact_attention(q, k, v, heads, mask=None, **kwargs):

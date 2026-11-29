@@ -19,4 +19,4 @@
 | 采样/缓存逻辑 | 同进程 ABA + quality_gate（SSIM/PSNR/LPIPS）|
 
 ## 2 · 目录
-- `nodes.py` 节点入口 · `core/` 模型无关内核（红线区）· `adapters/` 模型适配 · `tools/` 评测/剖检 · `tests/` L0 · `docs/` 计划与交接 · `runs/` 实测产物（不发布）。
+- `nodes.py` 节点入口 · `core/` 纯模型无关内核（**红线区**：零模型名、非 `*_cold` 零同步）· `lib/` 模型无关引擎（model-aware，可含模型名）· `adapters/` 模型适配 · `tools/` 评测/剖检脚本 · `tests/` L0 · `docs/` 计划与交接 · `examples/` UI+api 示例 · `runs/` 实测产物（不发布）。

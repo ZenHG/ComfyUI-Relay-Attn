@@ -9,7 +9,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from anchors import AnchorCapture
+from lib.anchors import AnchorCapture
 
 
 class _FakeDiff:

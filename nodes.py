@@ -12,49 +12,49 @@ try:
     from .adapters import adapter_names, get_model_adapter
     from .adapters import BLOCK_SPARSE_RUNTIME_KEY, block_sparse_adapter_names, build_block_sparse_patcher
     from .core.block_sparse_policy import CanonicalSparsePolicy, parse_layer_indices, parse_step_topk_overrides
-    from .anchors import AnchorCapture
-    from .backends import BackendIneligibleError, get_approximate_backend, get_exact_backend
-    from .calibration import OfflineCalibrator, normalize_plan, parse_plan_text
-    from .context_patch import RUNTIME_KEY as CONTEXT_RUNTIME_KEY
-    from .context_patch import ContextWindowRuntime, patch_context_windows
-    from .ditfastattn import ResidualSchedule
-    from .policy import AttentionPolicy, PolicyContext, should_use_exact
-    from .profiler import StageProfiler
-    from .residual import probe_relative_error
-    from .runtime import AttentionRuntime, StepTracker
+    from .lib.anchors import AnchorCapture
+    from .lib.backends import BackendIneligibleError, get_approximate_backend, get_exact_backend
+    from .lib.calibration import OfflineCalibrator, normalize_plan, parse_plan_text
+    from .lib.context_patch import RUNTIME_KEY as CONTEXT_RUNTIME_KEY
+    from .lib.context_patch import ContextWindowRuntime, patch_context_windows
+    from .lib.ditfastattn import ResidualSchedule
+    from .lib.policy import AttentionPolicy, PolicyContext, should_use_exact
+    from .lib.profiler import StageProfiler
+    from .lib.residual import probe_relative_error
+    from .lib.runtime import AttentionRuntime, StepTracker
     from .core.layer_precision import LayerPrecisionPolicy, parse_index_set
-    from .layer_precision_patcher import install_layer_precision_patch, LAYER_PRECISION_RUNTIME_KEY
+    from .lib.layer_precision_patcher import install_layer_precision_patch, LAYER_PRECISION_RUNTIME_KEY
     from .adapters import reblock_reuse_adapter_names, build_reblock_reuse_patcher
     from .core.reblock_schedule import SpatiotemporalReusePolicy, parse_step_or_layer_set
     from .core.post_cfg_cache import PostCFGCachePolicy
-    from .post_cfg_cache_patcher import PostCFGCachePatcher, POST_CFG_CACHE_RUNTIME_KEY
+    from .lib.post_cfg_cache_patcher import PostCFGCachePatcher, POST_CFG_CACHE_RUNTIME_KEY
     from .core.progressive_lift import ProgressiveLiftConfig
-    from .progressive_lift_sampler import install_resolution_gated_attention_patch, run_progressive_lift_sampling
-    from .lcm_progressive_sampler import sample_lcm_progressive
+    from .lib.progressive_lift_sampler import install_resolution_gated_attention_patch, run_progressive_lift_sampling
+    from .lib.lcm_progressive_sampler import sample_lcm_progressive
 except ImportError:  # standalone source-tree tests
     from adapters import RUNTIME_KEY as STATIC_KV_RUNTIME_KEY
     from adapters import adapter_names, get_model_adapter
     from adapters import BLOCK_SPARSE_RUNTIME_KEY, block_sparse_adapter_names, build_block_sparse_patcher
     from core.block_sparse_policy import CanonicalSparsePolicy, parse_layer_indices, parse_step_topk_overrides
-    from anchors import AnchorCapture
-    from backends import BackendIneligibleError, get_approximate_backend, get_exact_backend
-    from calibration import OfflineCalibrator, normalize_plan, parse_plan_text
-    from context_patch import RUNTIME_KEY as CONTEXT_RUNTIME_KEY
-    from context_patch import ContextWindowRuntime, patch_context_windows
-    from ditfastattn import ResidualSchedule
-    from policy import AttentionPolicy, PolicyContext, should_use_exact
-    from profiler import StageProfiler
-    from residual import probe_relative_error
-    from runtime import AttentionRuntime, StepTracker
+    from lib.anchors import AnchorCapture
+    from lib.backends import BackendIneligibleError, get_approximate_backend, get_exact_backend
+    from lib.calibration import OfflineCalibrator, normalize_plan, parse_plan_text
+    from lib.context_patch import RUNTIME_KEY as CONTEXT_RUNTIME_KEY
+    from lib.context_patch import ContextWindowRuntime, patch_context_windows
+    from lib.ditfastattn import ResidualSchedule
+    from lib.policy import AttentionPolicy, PolicyContext, should_use_exact
+    from lib.profiler import StageProfiler
+    from lib.residual import probe_relative_error
+    from lib.runtime import AttentionRuntime, StepTracker
     from core.layer_precision import LayerPrecisionPolicy, parse_index_set
-    from layer_precision_patcher import install_layer_precision_patch, LAYER_PRECISION_RUNTIME_KEY
+    from lib.layer_precision_patcher import install_layer_precision_patch, LAYER_PRECISION_RUNTIME_KEY
     from adapters import reblock_reuse_adapter_names, build_reblock_reuse_patcher
     from core.reblock_schedule import SpatiotemporalReusePolicy, parse_step_or_layer_set
     from core.post_cfg_cache import PostCFGCachePolicy
-    from post_cfg_cache_patcher import PostCFGCachePatcher, POST_CFG_CACHE_RUNTIME_KEY
+    from lib.post_cfg_cache_patcher import PostCFGCachePatcher, POST_CFG_CACHE_RUNTIME_KEY
     from core.progressive_lift import ProgressiveLiftConfig
-    from progressive_lift_sampler import install_resolution_gated_attention_patch, run_progressive_lift_sampling
-    from lcm_progressive_sampler import sample_lcm_progressive
+    from lib.progressive_lift_sampler import install_resolution_gated_attention_patch, run_progressive_lift_sampling
+    from lib.lcm_progressive_sampler import sample_lcm_progressive
 
 RUNTIME_KEY = "collaborative_attention_runtime"
 PROFILE_RUNTIME_KEY = "collaborative_attention_profile"

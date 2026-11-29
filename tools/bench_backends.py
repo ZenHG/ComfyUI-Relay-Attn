@@ -15,14 +15,14 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, r"I:\ComfyUI")
 
-from backends import (
+from core.backends import (
     attention_sol,
     attention_sparge,
     attention_tome,
     attention_window_sparse,
     get_exact_backend,
 )
-from residual import relative_l2, select_probe_indices
+from core.residual import relative_l2, select_probe_indices
 
 
 def timed(fn, warmup: int, iterations: int) -> dict[str, float]:

@@ -7,7 +7,7 @@ from pathlib import Path
 import torch
 
 from core.post_cfg_cache import PostCFGCachePolicy
-from post_cfg_cache_patcher import PostCFGCachePatcher
+from lib.post_cfg_cache_patcher import PostCFGCachePatcher
 
 def _run_ode_with_patcher(patcher: PostCFGCachePatcher | None, *, cfg: float = 3.0):
     torch.manual_seed(42)

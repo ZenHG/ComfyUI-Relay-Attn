@@ -13,9 +13,9 @@ from comfy import patcher_extension
 from comfy import utils as comfy_utils
 
 try:
-    from .context_window import fuse_grid, plan_grid
+    from lib.context_window import fuse_grid, plan_grid
 except ImportError:  # standalone source-tree tests
-    from context_window import fuse_grid, plan_grid
+    from lib.context_window import fuse_grid, plan_grid
 
 WRAPPER_KEY = "collaborative_context_windows"
 RUNTIME_KEY = "collaborative_context_runtime"

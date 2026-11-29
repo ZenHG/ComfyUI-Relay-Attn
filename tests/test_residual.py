@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import torch
-from residual import probe_relative_error
+from lib.residual import probe_relative_error
 
 
 class ProbeLayoutTests(unittest.TestCase):
@@ -34,7 +34,7 @@ class ProbeLayoutTests(unittest.TestCase):
 
     def test_select_probe_indices_is_monotonic_unique_and_zero_sync(self):
         import inspect
-        from residual import select_probe_indices
+        from lib.residual import select_probe_indices
 
         src = inspect.getsource(select_probe_indices)
         self.assertNotIn(".unique(", src)

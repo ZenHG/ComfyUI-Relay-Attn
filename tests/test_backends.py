@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, r"I:\ComfyUI")
 
 import torch
-import backends
+import lib.backends as backends
 
 
 class TomeBackendTests(unittest.TestCase):

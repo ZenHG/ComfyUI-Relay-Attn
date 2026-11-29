@@ -20,9 +20,9 @@ from pathlib import Path
 import torch
 
 try:
-    from .runtime import StepTracker
+    from lib.runtime import StepTracker
 except ImportError:  # standalone source-tree tests
-    from runtime import StepTracker
+    from lib.runtime import StepTracker
 
 
 def _parse_steps(text: str) -> tuple[int, ...]:

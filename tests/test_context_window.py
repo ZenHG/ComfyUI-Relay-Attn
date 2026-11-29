@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import torch
-from context_window import axis_weights, fuse_axis, fuse_grid, plan_axis, plan_grid
+from lib.context_window import axis_weights, fuse_axis, fuse_grid, plan_axis, plan_grid
 
 
 class ContextWindowTests(unittest.TestCase):

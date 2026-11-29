@@ -5,7 +5,7 @@ import torch
 import torch.nn.functional as F
 
 from core.progressive_lift import ProgressiveLiftConfig
-from progressive_lift_sampler import (
+from lib.progressive_lift_sampler import (
     install_resolution_gated_attention_patch,
     run_progressive_lift_sampling,
 )

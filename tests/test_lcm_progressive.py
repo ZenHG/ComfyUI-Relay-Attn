@@ -4,7 +4,7 @@ import unittest
 import torch
 
 from core.progressive_lift import ProgressiveLiftConfig
-from lcm_progressive_sampler import sample_lcm_progressive
+from lib.lcm_progressive_sampler import sample_lcm_progressive
 
 class _MockModelSampling:
     def __init__(self):
