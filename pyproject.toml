@@ -39,5 +39,5 @@ requires-comfyui = ">=0.42.0"
 # PublisherId = "your-publisher-id"
 DisplayName = "Collaborative Attention"
 # Icon / Banner 需公网 raw 直链（推到 main 后填）：
-# Icon = "https://raw.githubusercontent.com/Newgolem-gg/ComfyUI-CollaborativeAttention/main/icon.png"
-# Banner = "https://raw.githubusercontent.com/Newgolem-gg/ComfyUI-CollaborativeAttention/main/banner.png"
+Icon = "https://raw.githubusercontent.com/Newgolem-gg/ComfyUI-CollaborativeAttention/main/assets/icon.png"
+Banner = "https://raw.githubusercontent.com/Newgolem-gg/ComfyUI-CollaborativeAttention/main/assets/banner.png"
