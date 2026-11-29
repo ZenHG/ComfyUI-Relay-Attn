@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # SPDX-License-Identifier: MIT
-"""ComfyUI backend adapters used by collaborative attention."""
+"""ComfyUI backend adapters used by Relay-Attn."""
 
 from __future__ import annotations
 

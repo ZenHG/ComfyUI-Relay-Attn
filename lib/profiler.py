@@ -117,25 +117,25 @@ class StageProfiler:
 
     def _wrap_module(self, block, attr: str, bucket: str):
         sub = getattr(block, attr, None)
-        if sub is None or getattr(sub, "_collab_profiled", False):
+        if sub is None or getattr(sub, "_relay_profiled", False):
             return
         profiler = self
 
         # Decide CUDA vs CPU timing at CALL time from the actual input tensor:
         # H3 offloads params to CPU (20.97 GB > VRAM), so install-time param
         # device is unreliable. The compute tensors are always on the GPU.
-        sub._collab_profiled = True
-        sub._collab_orig_forward = sub.forward
+        sub._relay_profiled = True
+        sub._relay_orig_forward = sub.forward
         sub.forward = types.MethodType(
             lambda module, *a, **k: _timed_module_call(profiler, bucket, module, a, k),
             sub,
         )
 
     def _wrap_block(self, block):
-        if getattr(block, "_collab_block_profiled", False):
+        if getattr(block, "_relay_block_profiled", False):
             return
-        block._collab_block_profiled = True
-        block._collab_orig_forward = block.forward
+        block._relay_block_profiled = True
+        block._relay_orig_forward = block.forward
         profiler = self
 
         def block_forward(module, *args, **kwargs):
@@ -153,7 +153,7 @@ class StageProfiler:
                 start_evt = torch.cuda.Event(enable_timing=True)
                 end_evt = torch.cuda.Event(enable_timing=True)
                 start_evt.record()
-            out = module._collab_orig_forward(*args, **kwargs)
+            out = module._relay_orig_forward(*args, **kwargs)
             if use_cuda_local:
                 end_evt.record()
                 torch.cuda.synchronize()
@@ -214,13 +214,13 @@ class StageProfiler:
 # helpers
 # --------------------------------------------------------------------------- #
 def _orig_call(module, *args, **kwargs):
-    return module._collab_orig_forward(*args, **kwargs)
+    return module._relay_orig_forward(*args, **kwargs)
 
 
 def _timed_module_call(profiler, bucket, module, args, kwargs):
     use_cuda = _first_tensor_is_cuda(args, kwargs) or torch.cuda.is_available()
     with _StageTimer(profiler.totals, bucket, use_cuda, pc_sink=profiler.pc_totals):
-        return module._collab_orig_forward(*args, **kwargs)
+        return module._relay_orig_forward(*args, **kwargs)
 
 
 def _first_tensor_is_cuda(args, kwargs) -> bool:
@@ -249,7 +249,7 @@ def _module_uses_cuda(module) -> bool:
 def _read_step(options):
     if not isinstance(options, dict):
         return None
-    tracked = options.get("_collab_step")
+    tracked = options.get("_relay_step")
     if isinstance(tracked, tuple) and tracked:
         return tracked[0]
     return None

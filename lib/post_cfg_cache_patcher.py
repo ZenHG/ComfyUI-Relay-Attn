@@ -195,14 +195,14 @@ class PostCFGCachePatcher:
             return self._handle_predict_noise(executor, *args, **kwargs)
 
         patched.add_wrapper_with_key(
-            WrappersMP.OUTER_SAMPLE, "collab_post_cfg_cache_outer", outer_sample_wrapper
+            WrappersMP.OUTER_SAMPLE, "relay_post_cfg_cache_outer", outer_sample_wrapper
         )
         patched.add_wrapper_with_key(
-            WrappersMP.PREDICT_NOISE, "collab_post_cfg_cache_predict", predict_noise_wrapper
+            WrappersMP.PREDICT_NOISE, "relay_post_cfg_cache_predict", predict_noise_wrapper
         )
         patched.add_callback_with_key(
             CallbacksMP.ON_CLEANUP,
-            "collab_post_cfg_cache_cleanup",
+            "relay_post_cfg_cache_cleanup",
             lambda _patcher: self._clear_tensors(),
         )
         return patched

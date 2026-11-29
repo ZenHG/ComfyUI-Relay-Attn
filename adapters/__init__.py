@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # SPDX-License-Identifier: MIT
-"""Model-specific adapters for the collaborative attention core."""
+"""Model-specific adapters for the Relay-Attn core."""
 
 from .h3_layout import H3LayoutAdapter, extract_h3_segment_spec
 from .h3_static_kv import H3StaticKVAdapter, RUNTIME_KEY

@@ -486,7 +486,7 @@
         }
       ],
       "widgets_values": [
-        "collaborative_attention/h3_image"
+        "relay_attn/h3_image"
       ]
     }
   ],

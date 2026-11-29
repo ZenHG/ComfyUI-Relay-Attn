@@ -425,7 +425,7 @@
         }
       ],
       "widgets_values": [
-        "collaborative_attention/moss_fast"
+        "relay_attn/moss_fast"
       ]
     }
   ],

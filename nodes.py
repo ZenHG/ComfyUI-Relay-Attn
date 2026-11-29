@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # SPDX-License-Identifier: MIT
-"""ComfyUI nodes for model-agnostic collaborative attention."""
+"""ComfyUI nodes for model-agnostic Relay-Attn."""
 
 from __future__ import annotations
 
@@ -56,8 +56,8 @@ except ImportError:  # standalone source-tree tests
     from lib.progressive_lift_sampler import install_resolution_gated_attention_patch, run_progressive_lift_sampling
     from lib.lcm_progressive_sampler import sample_lcm_progressive
 
-RUNTIME_KEY = "collaborative_attention_runtime"
-PROFILE_RUNTIME_KEY = "collaborative_attention_profile"
+RUNTIME_KEY = "relay_attn_runtime"
+PROFILE_RUNTIME_KEY = "relay_attn_profile"
 WEB_DIRECTORY = "./web"
 
 
@@ -533,7 +533,7 @@ class ContextWindowStats:
         return values
 
 
-class CollaborativeAttentionStats:
+class RelayAttnStats:
     OUTPUT_NODE = True
 
     @classmethod
@@ -1157,7 +1157,7 @@ NODE_CLASS_MAPPINGS = {
     "DiTFastAttnPatch": DiTFastAttnPatch,
     "ContextWindowPatch": ContextWindowPatch,
     "ContextWindowStats": ContextWindowStats,
-    "CollaborativeAttentionStats": CollaborativeAttentionStats,
+    "RelayAttnStats": RelayAttnStats,
     "ModelAnchorCapture": ModelAnchorCapture,
     "LayerSelectivePrecisionPatch": LayerSelectivePrecisionPatch,
     "LayerSelectivePrecisionStats": LayerSelectivePrecisionStats,
@@ -1175,19 +1175,19 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "ResolutionGatedAttentionPatch": "Resolution-Gated Attention (Stage2 fast)",
     "PostCFGCachePatch": "Post-CFG 2nd-Order Cache (MOSS target)",
     "PostCFGCacheStats": "Post-CFG Cache Stats",
-    "DiTFastAttnPatch": "Collaborative Attention · Residual Cache",
-    "ContextWindowPatch": "Collaborative Context Windows",
-    "ContextWindowStats": "Collaborative Context Window Stats",
-    "CollaborativeAttentionStats": "Collaborative Attention Stats",
-    "ModelAnchorCapture": "Collaborative Anchor Capture (L2)",
-    "LayerSelectivePrecisionPatch": "Collaborative Layer-Selective Precision (M4A-1)",
-    "LayerSelectivePrecisionStats": "Collaborative Layer-Selective Precision Stats",
-    "SpatiotemporalReblockReusePatch": "Collaborative Spatiotemporal Reblock Reuse (M4A-2)",
-    "SpatiotemporalReblockReuseStats": "Collaborative Spatiotemporal Reblock Reuse Stats",
-    "StaticKVPatch": "Collaborative Static K/V · Instrument",
-    "CanonicalBlockSparsePatch": "Collaborative Canonical Block-Sparse (M2A)",
-    "CanonicalBlockSparseStats": "Collaborative Canonical Block-Sparse Stats",
-    "StaticKVStats": "Collaborative Static K/V Stats",
+    "DiTFastAttnPatch": "Relay-Attn · Residual Cache",
+    "ContextWindowPatch": "Relay-Attn Context Windows",
+    "ContextWindowStats": "Relay-Attn Context Window Stats",
+    "RelayAttnStats": "Relay-Attn Stats",
+    "ModelAnchorCapture": "Relay-Attn Anchor Capture (L2)",
+    "LayerSelectivePrecisionPatch": "Relay-Attn Layer-Selective Precision (M4A-1)",
+    "LayerSelectivePrecisionStats": "Relay-Attn Layer-Selective Precision Stats",
+    "SpatiotemporalReblockReusePatch": "Relay-Attn Spatiotemporal Reblock Reuse (M4A-2)",
+    "SpatiotemporalReblockReuseStats": "Relay-Attn Spatiotemporal Reblock Reuse Stats",
+    "StaticKVPatch": "Relay-Attn Static K/V · Instrument",
+    "CanonicalBlockSparsePatch": "Relay-Attn Canonical Block-Sparse (M2A)",
+    "CanonicalBlockSparseStats": "Relay-Attn Canonical Block-Sparse Stats",
+    "StaticKVStats": "Relay-Attn Static K/V Stats",
 }
 
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "RUNTIME_KEY"]

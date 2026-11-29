@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
-// ComfyUI-CollaborativeAttention · 画布侧中英切换挂钩层（学 MOSS Storyboard）。
+// ComfyUI-Relay-Attn · 画布侧中英切换挂钩层（学 MOSS Storyboard）。
 // 节点内 DOM 按钮；CSS 伪元素文字（翻译插件碰不到）；默认跟随宿主，点击才覆盖。
 // 启动不依赖 setup：模块自己轮询到 app.graph；任何异常不掀画布。
 
 import { app } from "../../scripts/app.js";
-import { LANG_EVENT, LANG_KEY, NODES, applyLang, defaultLang, normLang, ownNodes } from "./collab_i18n.js";
+import { LANG_EVENT, LANG_KEY, NODES, applyLang, defaultLang, normLang, ownNodes } from "./relay_i18n.js";
 
-const TAG = "[CollabAttn] i18n";
-const BTN_CLASS = "collab-i18n-btn";
-const STYLE_ID = "collab-i18n-btn-style";
-const BAR_NAME = "collab_i18n_bar";
+const TAG = "[RelayAttn] i18n";
+const BTN_CLASS = "relay-i18n-btn";
+const STYLE_ID = "relay-i18n-btn-style";
+const BAR_NAME = "relay_i18n_bar";
 let _lang = null, booted = false, tries = 0;
 
 function readHostLang() {
@@ -55,8 +55,8 @@ function paintBtn(btn) {
     if (!btn) return; const zh = currentLang() === "zh";
     try { btn.classList.toggle("zh", zh); } catch (e) {}
     btn.style.background = zh ? "#2d6cdf" : "#c0392b";
-    btn.title = zh ? "Collaborative Attention: switch to English (this package only)"
-        : "Collaborative Attention: 切换到中文（只改本包节点）";
+    btn.title = zh ? "Relay-Attn: switch to English (this package only)"
+        : "Relay-Attn: 切换到中文（只改本包节点）";
 }
 const _BTNS = new Set();
 function paintAll() { for (const b of Array.from(_BTNS)) paintBtn(b); }
@@ -74,14 +74,14 @@ function makeBtn() {
 }
 function mountBtn(node) {
     if (!node || !NODES[String(node.type || "")]) return false;
-    if (node.__collabBar) return false;
+    if (node.__relayBar) return false;
     try {
         const bar = document.createElement("div");
         bar.style.cssText = "display:flex;align-items:center;gap:6px;padding:2px 10px;";
         bar.appendChild(makeBtn());
         for (const ev of ["pointerdown", "mousedown", "dblclick", "keydown", "click"]) bar.addEventListener(ev, e => e.stopPropagation());
         node.addDOMWidget(BAR_NAME, "custom", bar, { serialize: false, hideOnZoom: false, getMinHeight: () => 28 });
-        node.__collabBar = bar; return true;
+        node.__relayBar = bar; return true;
     } catch (e) { console.warn("%s: 节点 DOM 组件不支持，翻译仍生效", TAG, e); return false; }
 }
 function mountAllBtns() { let n=0; for (const node of ownNodes(app?.graph?._nodes)) if (mountBtn(node)) n+=1; return n; }
@@ -90,7 +90,7 @@ function guard() {
     try {
         for (const node of ownNodes(app?.graph?._nodes)) for (const w of (node.widgets || [])) {
             if (!w) continue;
-            if (w.__collabWant !== undefined && w.label !== w.__collabWant) w.label = w.__collabWant;
+            if (w.__relayWant !== undefined && w.label !== w.__relayWant) w.label = w.__relayWant;
         }
     } catch (e) {}
 }
@@ -104,12 +104,12 @@ function bootstrap(why) {
     } catch (e) { console.error(TAG, "启动异常（翻译不可用）", e); }
 }
 app.registerExtension({
-    name: "collabattn.i18n",
+    name: "relay-attn.i18n",
     async setup() { bootstrap("setup"); },
     nodeCreated(node) { try { if (!NODES[String(node?.type || "")]) return; applyLang(node, currentLang()); mountBtn(node); } catch (e) {} },
 });
 bootstrap("module");
 try {
-    globalThis.COLLAB_LANG = { get: currentLang, set: setLang, toggle: toggleLang, clear: clearLangOverride, apply: applyAll, nodes: NODES,
+    globalThis.RELAY_ATTN_LANG = { get: currentLang, set: setLang, toggle: toggleLang, clear: clearLangOverride, apply: applyAll, nodes: NODES,
         graph: () => app?.graph, loadGraph: (wf) => app.loadGraphData(wf), where: () => ({ booted, lang: currentLang(), nodes: ownNodes(app?.graph?._nodes).length, buttons: _BTNS.size }) };
 } catch (e) {}

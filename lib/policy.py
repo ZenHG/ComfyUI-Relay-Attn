@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # SPDX-License-Identifier: MIT
-"""Model-agnostic policy for collaborative exact/approximate attention."""
+"""Model-agnostic policy for Relay-Attn exact/approximate attention."""
 
 from __future__ import annotations
 

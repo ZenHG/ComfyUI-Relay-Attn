@@ -110,7 +110,7 @@ def _load_spark_reblock_runtime() -> tuple[Any, Any, Any, Callable[..., Any]]:
         if plan_mod is None and getattr(backend_mod, "__file__", None):
             sibling = Path(backend_mod.__file__).with_name("comfyui_reblock_plan.py")
             if sibling.is_file():
-                spec = importlib.util.spec_from_file_location("_collab_spark_reblock_plan", str(sibling))
+                spec = importlib.util.spec_from_file_location("_relay_spark_reblock_plan", str(sibling))
                 if spec is not None and spec.loader is not None:
                     plan_mod = importlib.util.module_from_spec(spec)
                     sys.modules[spec.name] = plan_mod
@@ -131,7 +131,7 @@ def _load_spark_reblock_runtime() -> tuple[Any, Any, Any, Callable[..., Any]]:
         plan_py = node_dir / "comfyui_reblock_plan.py"
         if not (backend_py.is_file() and plan_py.is_file()):
             continue
-        pkg_name = "_collab_spark_h3_bridge"
+        pkg_name = "_relay_spark_h3_bridge"
         if pkg_name not in sys.modules:
             pkg = types.ModuleType(pkg_name)
             pkg.__path__ = [str(node_dir)]

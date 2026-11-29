@@ -42,7 +42,7 @@ except ImportError:
 
 REBLOCK_REUSE_RUNTIME_KEY = "spatiotemporal_reblock_reuse_runtime"
 _ACTIVE_SESSION: contextvars.ContextVar = contextvars.ContextVar(
-    "_collab_active_reblock_reuse_session", default=None
+    "_relay_active_reblock_reuse_session", default=None
 )
 _HOOKED_BACKEND_MODULES: set[int] = set()
 _SPARK_NODE_DIR_NAMES = ("ComfyUI-Spark-H3",)
@@ -100,7 +100,7 @@ def _find_spark_backend_modules() -> list[Any]:
         backend_py = node_dir / "comfyui_backend.py"
         if not backend_py.is_file():
             continue
-        spec = importlib.util.spec_from_file_location("_collab_spark_backend_hook", str(backend_py))
+        spec = importlib.util.spec_from_file_location("_relay_spark_backend_hook", str(backend_py))
         if spec is not None and spec.loader is not None:
             mod = importlib.util.module_from_spec(spec)
             sys.modules[spec.name] = mod
@@ -117,7 +117,7 @@ def _install_backend_reblock_hook(backend_mod: Any) -> None:
         return
     original_fn = backend_mod._comfy_reblock_permutations
     try:
-        already = bool(getattr(original_fn, "_collab_reblock_hooked", False))
+        already = bool(getattr(original_fn, "_relay_reblock_hooked", False))
     except Exception:
         already = False
     if already:
@@ -238,8 +238,8 @@ def _install_backend_reblock_hook(backend_mod: Any) -> None:
             )
         return qp, qi, kp
 
-    hooked_reblock_permutations._collab_reblock_hooked = True
-    hooked_reblock_permutations._collab_original = original_fn
+    hooked_reblock_permutations._relay_reblock_hooked = True
+    hooked_reblock_permutations._relay_original = original_fn
     backend_mod._comfy_reblock_permutations = hooked_reblock_permutations
     _HOOKED_BACKEND_MODULES.add(mod_id)
 

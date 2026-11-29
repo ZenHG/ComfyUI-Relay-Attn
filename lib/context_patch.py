@@ -17,8 +17,8 @@ try:
 except ImportError:  # standalone source-tree tests
     from lib.context_window import fuse_grid, plan_grid
 
-WRAPPER_KEY = "collaborative_context_windows"
-RUNTIME_KEY = "collaborative_context_runtime"
+WRAPPER_KEY = "relay_attn_context_windows"
+RUNTIME_KEY = "relay_attn_context_runtime"
 
 
 @dataclass
@@ -241,7 +241,7 @@ def context_window_calc_cond_batch(
             tile_conds = conds
         tile_options = dict(model_options)
         transformer_options = dict(tile_options.get("transformer_options", {}))
-        transformer_options["collaborative_context_window"] = (
+        transformer_options["relay_attn_context_window"] = (
             window.x,
             window.y,
             window.width,

@@ -114,7 +114,7 @@
   "101": {
     "class_type": "SaveImage",
     "inputs": {
-      "filename_prefix": "collaborative_attention/moss_fast",
+      "filename_prefix": "relay_attn/moss_fast",
       "images": [
         "11",
         0

@@ -114,7 +114,7 @@
   "101": {
     "class_type": "SaveImage",
     "inputs": {
-      "filename_prefix": "collaborative_attention/moss_postcfg",
+      "filename_prefix": "relay_attn/moss_postcfg",
       "images": [
         "11",
         0

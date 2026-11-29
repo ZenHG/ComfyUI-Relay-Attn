@@ -174,7 +174,7 @@ class OfflineCalibrator:
                 for method in candidates:
                     self.schedule.set_method(block, step_index, method)
                     trial_options = dict(raw_options)
-                    trial_options["_collaborative_calibration_trial"] = (block, method)
+                    trial_options["_relay_attn_calibration_trial"] = (block, method)
                     trial_args, trial_kwargs = _replace_transformer_options(args, kwargs, trial_options)
                     self.schedule.freeze_cache = True
                     try:

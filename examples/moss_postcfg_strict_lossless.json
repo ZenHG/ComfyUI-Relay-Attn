@@ -425,7 +425,7 @@
         }
       ],
       "widgets_values": [
-        "collaborative_attention/moss_postcfg"
+        "relay_attn/moss_postcfg"
       ]
     }
   ],

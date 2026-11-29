@@ -5,6 +5,8 @@ __pycache__/
 .mypy_cache/
 runs/
 artifacts/
+node.zip
+.comfyui_path
 *.mp4
 *.png
 *.wav

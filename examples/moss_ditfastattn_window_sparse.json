@@ -110,7 +110,7 @@
         }
       ],
       "widgets_values": [
-        "collaborative_attention/ditfastattn_window"
+        "relay_attn/ditfastattn_window"
       ]
     },
     {
