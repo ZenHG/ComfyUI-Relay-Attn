@@ -1,8 +1,10 @@
 # Collaborative Attention
 
-通用 ComfyUI 协同 attention 加速器开发包。实现不读取模型名，不包含 MOSS/H3/Flux 分支；模型只作为验证负载。
+通用 ComfyUI 协同加速器开发包。核心层零模型名（不按 MOSS/H3/Flux 分支），模型只作验证负载。
 
-## 主线
+## 主线（两条正交加速轴）
+1. **轨迹级 · `PostCFGCachePatch`**（生图主力）：挂 `WrappersMP.PREDICT_NOISE`（CFG/SLG 合并后）二阶阻尼牛顿外推 + 锚点门控跳步。MOSSImage R4 实测 `strict_lossless` 0.995 无损 / `fast_turbo` 1.51× 双杀原生 LazyCache。
+2. **注意力级 · `DiTFastAttnPatch`**：exact/approximate backend + 残差窗口调度（full → residual-window → output-share，首末步 full）。H3 Video warmup1（Step0 SDPA + Steps1..7 Reblock）1.97× 四维全过。
 
 `DiTFastAttnPatch` 组合三层：
 
@@ -94,12 +96,22 @@
   - `fast_turbo`（**感知提速档，双杀 LazyCache，不承诺像素对齐**）：47.6s / 1.51× / SSIM 0.9786（seed 敏感；比原生 LazyCache 49.3s/0.907 快 2.7s 且 LPIPS 优 8×，但 SSIM/PSNR 不过严格像素门）。
 - 跨模型：Qwen-Image 2.1（8-step/cfg1，latent 64×36×64）PREDICT_NOISE 钩子正常触发、零模型名通用。
 
+## 安装 / 使用
+
+本包是 ComfyUI 自定义节点：克隆到 `ComfyUI/custom_nodes/`，重启宿主。零额外 pip 依赖（torch/comfy 由宿主提供）。
+
+- `PostCFGCachePatch`：串在模型加载之后、采样器/guider 之前（如 `UNETLoader → PostCFGCache → SLG → Guider`）。生图首选 `strict_lossless`（无损）；要速度用 `fast_turbo`（不承诺像素对齐）。
+- `DiTFastAttnPatch`：串在模型加载之后、采样器之前；先跑 `strict`，同 seed A/B 过质量门再用 `balanced/preview`。
+- `PostCFGCacheStats` / `CollaborativeAttentionStats`：接采样后读跳步/回退统计。
+- 两个 patch 正交，可叠加（attention 级 + 轨迹级）。
+
 ## 验证
 
 ```bash
-python -m unittest discover -s tests -v
+# L0 单测（需宿主 ComfyUI 在 PYTHONPATH 提供 torch/comfy）
+PYTHONPATH=/path/to/ComfyUI python -m unittest discover -s tests -p "test_*.py"
 python -m ruff check .
-python quality_gate.py REFERENCE.png CANDIDATE.png --output result.json
+python quality_gate.py REFERENCE.png CANDIDATE.png --track image
 ```
 
 默认质量门：SSIM ≥ 0.99、PSNR ≥ 36 dB、LPIPS ≤ 0.02。三个条件必须同时满足。
@@ -112,4 +124,6 @@ python quality_gate.py REFERENCE.png CANDIDATE.png --output result.json
 - H3 全量 output-share 计划画质通过，但采样节点 29s vs baseline 23–27s，没有提速；该路线不采用。
 - H3 CO Ref2V：自己的 window-sparse 无残存 preview 229.063s vs baseline 391.297s，但 SSIM 0.766 / LPIPS 0.372，质量失败。
 - H3 CO Ref2V：全量/部分 residual cache 均触发 OOM 或 AIMDO；CPU cache 触发 access violation；fp8 cache 仍 OOM。该长序列残差路线已放弃，不再用补偿分支硬救。
-- 当前 H3 长序列只允许无缓存 backend + 严格质量门，不过就 exact；MOSS 短序列 residual 路线保留。
+- 当前 H3 长序列只允许无缓存 backend + 严格质量门，不过就 exact。
+- H3-Image 高分辨率：原生直出 8K 不 OOM（1MP 13.3s / 8MP 41.3s / 33MP 120.9s）；ProgressiveLift 像素锚升采样在 H3-Image(16×/4步) 与 MOSS(4D/30步) 双模型证伪（质量崩），不启用；4K-8K 用 4步满分辨率 + Kitchen + VAEDecodeTiled，>8K 交 TiledUpscale。
+- 负结果全账见 `VALIDATION.md`（CALC_COND_BATCH / tri-axis / M2A / Reblock reuse / ProgressiveLift / 20步求解器 等）。
