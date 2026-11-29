@@ -101,7 +101,7 @@ class DiTFastAttnPatch:
                 "topk": ("FLOAT", {"default": 0.25, "min": 0.05, "max": 1.0, "step": 0.05}),
                 "token_ratio": ("FLOAT", {"default": 0.3, "min": 0.0, "max": 1.0, "step": 0.05}),
                 "extra_tokens": ("INT", {"default": 256, "min": 0, "max": 256, "step": 64}),
-                "window_size": ("INT", {"default": 128, "min": 0, "max": 4096, "step": 64}),
+                "window_size": ("INT", {"default": 128, "min": -1, "max": 4096, "step": 64, "tooltip": "局部窗口；-1=auto(按 token 1/4 自适应)，0=dense(无窗口)"}),
                 "tau": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 4.0, "step": 0.05}),
                 "approx_start": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 1.0, "step": 0.05}),
                 "approx_end": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.0, "step": 0.05}),

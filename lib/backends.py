@@ -266,6 +266,10 @@ def attention_window_sparse(
     if q_hnd.shape != k_hnd.shape or q_hnd.shape != v_hnd.shape:
         raise ValueError("Window-sparse backend currently requires equal Q/K/V shapes")
     batch, _, seq_len, _ = q_hnd.shape
+    if window_size < 0:
+        # auto: local window ~ 1/4 of sequence, snapped to 64, clamped [128, seq_len]
+        auto = ((seq_len // 4) // 64) * 64
+        window_size = max(128, min(seq_len, auto if auto > 0 else 128))
     block_mask = _window_block_mask(seq_len, window_size, batch, heads, q.device)
     out = block_sparse_sage2_attn_cuda(
         q_hnd,
