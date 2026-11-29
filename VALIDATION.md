@@ -252,3 +252,27 @@ PostCFGCachePatch 挂 UNETLoader→PostCFG→ModelAttentionBackend，PREDICT_NOI
 - H3-Image 原生直出到 8K 不 OOM；2048² 已 13.3s 无需加速；TiledUpscale 接力点 >8K。
 - ProgressiveLift 像素锚 rho1.0 在 2048² = 51.1s（vs baseline 13.3s，净亏 37.8s）——像素 VAE 往返成本 > 低分步节省，H3-Image 不做加速。
 - 单趟 SamplerLCMProgressiveLift（s_noise 连续 + tiled 像素锚）已修双段废图（lift mean/std 同量级、s_noise 1.1→0.9 不重置），但速度无收益。
+
+## H3-Image 高分辨率加速验证（v1.2 负结果收口）
+
+### 测试环境与基线
+- **硬件**：RTX 5070（11.91 GiB VRAM），Windows 11，ComfyUI 0.46.0
+- **工作流**：`minimax_h3_image_pruned_int8_w4a8_hybrid` + `KOOK-Minimax-H3-image-尘星`（4-step Turbo LoRA）+ `comfy kitchen attention` + `SamplerLCM (1.1 → 0.9)` + `minimax_h3_image_vae_fp16` + `VAEDecodeTiled`
+- **分辨率**：`2048×2048`（4 MP；16× 图像 VAE 下采样，潜空间 `128×128`，约 `4,096` tokens）
+
+### 3 轮 ProgressiveLift（像素锚渐进升采样）实测
+
+| 轮次 | 任务与配置 | 耗时 | 画质表现 | 结论 |
+|---|---|---:|---|---|
+| 第 1 枪 | 文生图 · 6 步渐进（`4 低 + 2 高`, `rho=1.0` 纯像素锚） | `51.1s` | 质量下降过多 | ❌ 弃用 |
+| 第 2 枪（基线） | 文生图 · **4 步满分辨率** | **`35.2s`** | 基准清晰 | ✅ 保留 |
+| 第 2 枪（候选） | 文生图 · 4 步渐进（`2 低 + 2 高`, `rho=0.65`） | 37.4s | 质量下降过多且反慢 `+2.2s` | ❌ 弃用 |
+| 第 3 枪（基线） | 参考图编辑 · **4 步满分辨率** | **`33.5s`** | 基准清晰 | ✅ 保留 |
+| 第 3 枪（候选） | 参考图编辑 · 4 步渐进（`2 低 + 2 高`, `rho=0.65`） | `32.1s` | 质量下降过多 | ❌ 弃用 |
+
+### 根因与工程结论
+1. **ProgressiveLift 在 H3-Image 上证伪**：16× 图像 VAE 叠加 4–6 步随机 LCM 调度下，低分阶段损失的高频与参考细节无法由剩余 2 步高分去噪恢复；同时 `2048²` 仅约 `4,096` tokens，中间分块像素锚回环（decode → bicubic → encode）叠加换层开销吃掉了低分步节省的时间（4 步渐进反比 4 步满分辨率慢 `2.2s`）。
+2. **H3-Image 推荐方案**：直接采用 **4-step Turbo LoRA 满分辨率 + Kitchen Attention + `VAEDecodeTiled`**（文生图 `35.2s` / 编辑 `33.5s`）。单趟 `SamplerLCMProgressiveLift` 保留于仓库作为实验性通用采样器（已验证 `s_noise` 线性衰减连续且无缩放废图），**默认不对 H3-Image 启用**。
+3. **超高分辨率显存边界与多配置适配**：
+   - 本机 `11.91 GiB + W4A8 Hybrid` 下，原生直出至 `4K / 8K` 均未 OOM（实测阶梯耗时 `13.3s / 41.3s / 120.9s`），`TiledUpscale` 接力点位于 **`> 8K`**。
+   - **BF16 / 纯 INT8 开源用户提示**：全精度 BF16 与纯 INT8 权重的显存与动态换层压力远高于 W4A8 Hybrid，建议默认启用 `VAEDecodeTiled`，保持 `NoPinnedMemory` 关闭（避免拖慢换层），并按各自显存余量将 `TiledUpscale` 接力点前移至 `> 2K–4K`。
