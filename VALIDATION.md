@@ -221,3 +221,15 @@ fast_turbo 比 LazyCache 快 2.7s，SSIM +0.0751、PSNR +3.2dB、LPIPS 8.25× �
 
 ### 负结果：CALC_COND_BATCH 预合并分支解耦（HiCacheBranch，已删）
 在 CALC_COND_BATCH 层缓存 cond/uncond（CFG 合并前），CFG=3 把 cond 预测误差放大 3× → 全部 basis/space/uncond 率变体 SSIM≈0.50（LPIPS≈0.58）。与 basis(denoised/zero_order)、predict_space、uncond 解耦率无关。根因=错层（预合并）。已删 hicache_branch_patcher.py / core/hicache_branch.py，仅留此负结果。
+
+### 泛化核验（3 seeds: 837557963393489 / 42 / 123456789，node101 真 VAEDecode 输出，同 prompt）
+| 预设 | 均值耗时 | SSIM 逐 seed | 均值 SSIM | 均值 PSNR | 均值 LPIPS | 判定 |
+|---|---:|---|---:|---:|---:|---|
+| strict_lossless | 57.9s | 0.9950/0.9954/0.9955 | 0.9953 | 42.8 | 0.0029 | 三线全过·seed 无关极稳 |
+| balanced_odd | 51.8s | 0.9883/0.9880/0.9659 | 0.9807 | 33.0 | 0.0204 | seed 敏感（123456789 掉 0.022）|
+| fast_turbo | 47.6s | 0.9821/0.9891/0.9644 | 0.9786 | 32.7 | 0.0218 | seed 敏感（仍 ≫ LazyCache 0.907）|
+
+**结论**：strict_lossless 跨 seed 稳定三线全过（0.995±0.0003），为可靠无损交付档；balanced_odd/fast_turbo 的「奇相位/低阈」甜点对 seed 837557963393489 过拟合，seed 123456789 跌破 0.99（但速度/画质仍全面超 LazyCache 0.907）。奇相位规律非通用，仅 strict_lossless 可无条件定版。
+
+### 跨模型冒烟（Qwen-Image 2.1，8-step/cfg1，不同 DiT）
+PostCFGCachePatch 挂 UNETLoader→PostCFG→ModelAttentionBackend，PREDICT_NOISE 钩子正常触发：`total_steps=8 x=(1,64,36,64) space=denoised order=2 thr=0.12`，computed 7/8 skipped 1（step5），无模型名/钩子报错 → 零模型名通用性成立。qwen VAEDecode IndexError 为 qwen api 自身 VAE 问题（baseline 同样报），与 PostCFGCache 无关。

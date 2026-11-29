@@ -82,6 +82,18 @@
 
 `total, exact, approximate, probe, fallback, kernel_error, last_error, summary`。
 
+## PostCFGCache（轨迹级 2nd-order 缓存，生图）
+
+`PostCFGCachePatch` 挂在 `WrappersMP.PREDICT_NOISE`（CFG/SLG 合并后），对合并输出做非均匀 σ 二阶阻尼牛顿外推 + 锚点门控跳步。与 DiTFastAttn（attention 级）正交，零模型名、<4MB 显存、热路径零同步。
+
+- 合并后缓存 → CFG>1 无误差放大（预合并 CALC_COND_BATCH 路线已证伪：CFG=3 放大 3× → SSIM≈0.50，已删）。
+- 锚点门控：跳步时 anchor 不覆写（防连跳误差低估）；`max_consecutive_skips=1` 零连跳避开 2³=8× 截断断崖。
+- 预设（MOSSImage R4 30-step/CFG3/1024² 实测，node101 真输出，同进程 ABA）：
+  - `strict_lossless`：57.9s / 1.23× / SSIM 0.9953 / PSNR 42.8 / LPIPS 0.0029（3 seed 全过三线，seed 无关）。
+  - `balanced_odd`：51.8s / 1.37× / SSIM 0.9807（seed 敏感，奇相位过拟合 seed42）。
+  - `fast_turbo`：47.6s / 1.51× / SSIM 0.9786（seed 敏感；比原生 LazyCache 49.3s/0.907 快 2.7s 且画质全面优）。
+- 跨模型：Qwen-Image 2.1（8-step/cfg1，latent 64×36×64）PREDICT_NOISE 钩子正常触发、零模型名通用。
+
 ## 验证
 
 ```bash
@@ -94,7 +106,7 @@ python quality_gate.py REFERENCE.png CANDIDATE.png --output result.json
 
 ## 当前边界
 
-- MOSSImage：strict 有实测质量通过记录；balanced 更快但未过严格画质门。
+- MOSSImage：PostCFGCache `strict_lossless` 跨 3 seed 稳定三线全过（0.995/42.8/0.003，1.23×）；`fast_turbo` 1.51× 双杀原生 LazyCache（49.3s/0.907）。DiTFastAttn strict 亦有近无损记录；balanced 更快但未过严格门。
 - H3 Image 6-step/4k-token：runtime 统一 residual 配置无法兼顾速度和质量；官方离线校准 tracer 已通过整段输出选计划。
 - H3 tracer 计划（仅 block0/step1 使用 output-share）：52.641s vs 62.390s，SSIM 0.999831 / PSNR 65.70dB / LPIPS 0.0000327，严格质量门通过。
 - H3 全量 output-share 计划画质通过，但采样节点 29s vs baseline 23–27s，没有提速；该路线不采用。
