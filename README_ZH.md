@@ -1,5 +1,7 @@
 # Relay-Attn
 
+[English](README.md) · 中文
+
 ComfyUI 协同加速节点包：`PostCFGCachePatch` 减少计算步数，`DiTFastAttnPatch` 降低剩余步骤的单步成本。
 
 - 版本：`1.0.0`（V1.0）
@@ -32,6 +34,7 @@ ComfyUI 协同加速节点包：`PostCFGCachePatch` 减少计算步数，`DiTFas
 
 - MOSS 1024²：`strict_lossless` 1.23× 且三线全过；`fast_turbo` 1.51×。
 - H3-Image 4K：Kitchen 1.11×、FA4 0.83×；叠加 PostCFG 虽更快，但严格质量均 FAIL。
+- Qwen-Image 2.1 PE 2K：`strict_lossless` 1.32×，但 SSIM 0.980 / LPIPS 0.026，严格门 FAIL；`fast_turbo` 1.44×，质量损失更大。
 - 研究节点均为 `DEV_ONLY + EXPERIMENTAL`。
 
 完整说明见 [README.md](README.md)；详细参数与负结果在本地开发文档，不随节点包分发。
