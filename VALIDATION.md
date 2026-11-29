@@ -276,3 +276,9 @@ PostCFGCachePatch 挂 UNETLoader→PostCFG→ModelAttentionBackend，PREDICT_NOI
 3. **超高分辨率显存边界与多配置适配**：
    - 本机 `11.91 GiB + W4A8 Hybrid` 下，原生直出至 `4K / 8K` 均未 OOM（实测阶梯耗时 `13.3s / 41.3s / 120.9s`），`TiledUpscale` 接力点位于 **`> 8K`**。
    - **BF16 / 纯 INT8 开源用户提示**：全精度 BF16 与纯 INT8 权重的显存与动态换层压力远高于 W4A8 Hybrid，建议默认启用 `VAEDecodeTiled`，保持 `NoPinnedMemory` 关闭（避免拖慢换层），并按各自显存余量将 `TiledUpscale` 接力点前移至 `> 2K–4K`。
+
+### MOSS ProgressiveLift 负结果（4D/8×/30-step，2026-11-29，同进程 ABA ref=SDPA seed42）
+- 配置：UNETLoader→SLG→ModelAttentionBackend→CFGGuider(cfg3) + ProgressiveLiftSampler(rho0.35, transition_step=20=20低512²+10高1024², lowres_scale0.5, freq解耦)
+- 真实运行 53.1s（elapsed 54.5，含排队）；SSIM 0.66 / PSNR 11.9 / LPIPS 0.448 / relL2 0.395 —— 全崩。
+- 日志：`[ProgressiveLift] plan shape=(1,128,64,64) low_hw=(32,32)->target(64,64) steps=20+10=30 sigma_k=0.7173`。
+- 结论：0.5× lowres Stage1（512²）损失不可逆，剩余 10 高分步 + 像素锚 rho0.35 救不回；53.1s 未破 30s 且反慢于 PostCFG fast_turbo(46.6s)。ProgressiveLift 在 H3-Image(16×/4步) 与 MOSS(4D/8×/30步) 双模型证伪，主线仍 = MOSS PostCFGCache（strict_lossless 0.995 / fast_turbo 1.51×）。
