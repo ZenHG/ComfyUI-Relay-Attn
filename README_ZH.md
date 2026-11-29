@@ -7,6 +7,7 @@ ComfyUI 协同加速节点包：`PostCFGCachePatch` 减少计算步数，`DiTFas
 - 版本：`1.0.0`（V1.0）
 - 仓库：https://github.com/ZenHG/ComfyUI-Relay-Attn
 - Registry id：`relay-attn`
+- Registry：https://registry.comfy.org/nodes/relay-attn
 - 许可：MIT
 
 ## 快速开始

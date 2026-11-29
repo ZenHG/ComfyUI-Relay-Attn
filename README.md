@@ -11,6 +11,7 @@ Relay-Attn is a ComfyUI acceleration pack with two orthogonal axes: trajectory c
 | Version | `1.0.0` (V1.0) |
 | Repository | https://github.com/ZenHG/ComfyUI-Relay-Attn |
 | Registry id | `relay-attn` |
+| Registry | https://registry.comfy.org/nodes/relay-attn |
 | License | MIT; see `LICENSE` and `THIRD-PARTY-NOTICES.md` |
 | Host | ComfyUI ≥ 0.45.0 |
 | Base requirements | Host-provided torch / comfy / einops; Kitchen/Sage/FA4/Sparge/Sol require optional native packages |
