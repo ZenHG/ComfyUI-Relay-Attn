@@ -109,14 +109,19 @@ class PostCFGCachePolicy:
         if self.subsample_factor < 1:
             raise ValueError(f"subsample_factor must be >= 1, got {self.subsample_factor}")
 
-    def in_active_window(self, step_index: int, total_steps: int | None) -> bool:
-        if self.reuse_threshold <= 0.0 or step_index < self.warmup_steps:
+    def in_active_window(
+        self, step_index: int, total_steps: int | None, *, is_continuation: bool = False
+    ) -> bool:
+        eff_warmup = min(self.warmup_steps, 2) if is_continuation else self.warmup_steps
+        eff_start = 0.0 if is_continuation else self.start_percent
+        eff_tail = min(self.tail_exact_steps, 1) if is_continuation else self.tail_exact_steps
+        if self.reuse_threshold <= 0.0 or step_index < eff_warmup:
             return False
         if total_steps is not None and total_steps > 0:
-            if self.tail_exact_steps > 0 and step_index >= total_steps - self.tail_exact_steps:
+            if eff_tail > 0 and step_index >= total_steps - eff_tail:
                 return False
             frac = step_index / float(total_steps)
-            if frac < self.start_percent or frac >= self.end_percent:
+            if frac < eff_start or frac >= self.end_percent:
                 return False
         return True
 

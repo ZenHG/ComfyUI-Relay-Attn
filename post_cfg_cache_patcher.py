@@ -56,6 +56,7 @@ class PostCFGCachePatcher:
         self._output_channels: int | None = None
         self._skipped_list: list[int] = []
         self._logged_header: bool = False
+        self._is_continuation: bool = False
 
     def _clear_tensors(self) -> None:
         self.gate.reset()
@@ -73,6 +74,7 @@ class PostCFGCachePatcher:
         self._last_sigma_seen = None
         self._mono_step = -1
         self._logged_header = False
+        self._is_continuation = bool(self._schedule_sigmas and self._schedule_sigmas[0] < 0.85)
 
     def _resolve_step(self, timestep: Any, model_options: dict[str, Any]) -> tuple[int, int | None, float] | None:
         sigma_val = read_scalar_cold(timestep)
@@ -140,7 +142,7 @@ class PostCFGCachePatcher:
         x_ch = x_raw[:, :out_ch]
 
         if (
-            self.policy.in_active_window(step_idx, total_steps)
+            self.policy.in_active_window(step_idx, total_steps, is_continuation=self._is_continuation)
             and self.forecaster.matches_shape(tuple(x_ch.shape))
         ):
             should_skip, projected = self.gate.check_skip_cold(

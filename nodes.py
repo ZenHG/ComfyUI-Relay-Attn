@@ -28,6 +28,9 @@ try:
     from .core.reblock_schedule import SpatiotemporalReusePolicy, parse_step_or_layer_set
     from .core.post_cfg_cache import PostCFGCachePolicy
     from .post_cfg_cache_patcher import PostCFGCachePatcher, POST_CFG_CACHE_RUNTIME_KEY
+    from .core.progressive_lift import ProgressiveLiftConfig
+    from .progressive_lift_sampler import install_resolution_gated_attention_patch, run_progressive_lift_sampling
+    from .lcm_progressive_sampler import sample_lcm_progressive
 except ImportError:  # standalone source-tree tests
     from adapters import RUNTIME_KEY as STATIC_KV_RUNTIME_KEY
     from adapters import adapter_names, get_model_adapter
@@ -49,6 +52,9 @@ except ImportError:  # standalone source-tree tests
     from core.reblock_schedule import SpatiotemporalReusePolicy, parse_step_or_layer_set
     from core.post_cfg_cache import PostCFGCachePolicy
     from post_cfg_cache_patcher import PostCFGCachePatcher, POST_CFG_CACHE_RUNTIME_KEY
+    from core.progressive_lift import ProgressiveLiftConfig
+    from progressive_lift_sampler import install_resolution_gated_attention_patch, run_progressive_lift_sampling
+    from lcm_progressive_sampler import sample_lcm_progressive
 
 RUNTIME_KEY = "collaborative_attention_runtime"
 PROFILE_RUNTIME_KEY = "collaborative_attention_profile"
@@ -978,7 +984,155 @@ class PostCFGCacheStats:
             st.reset()
         return vals
 
+class ProgressiveLiftSampler:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "noise": ("NOISE",),
+                "guider": ("GUIDER",),
+                "sampler": ("SAMPLER",),
+                "sigmas": ("SIGMAS",),
+                "latent_image": ("LATENT",),
+                "vae": ("VAE",),
+                "transition_step": ("INT", {"default": 4, "min": 0, "max": 64, "step": 1}),
+                "lowres_scale": ("FLOAT", {"default": 0.5, "min": 0.25, "max": 1.0, "step": 0.05}),
+                "align_multiple": ("INT", {"default": 4, "min": 1, "max": 16, "step": 1}),
+                "rho": ("FLOAT", {"default": 0.35, "min": 0.0, "max": 1.0, "step": 0.05}),
+                "w_min": ("FLOAT", {"default": 0.5, "min": 0.0, "max": 1.0, "step": 0.05}),
+                "w_max": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.0, "step": 0.05}),
+                "frequency_decoupled": ("BOOLEAN", {"default": True}),
+                "hf_preserve_ratio": ("FLOAT", {"default": 0.35, "min": 0.0, "max": 1.0, "step": 0.05}),
+            }
+        }
+
+    RETURN_TYPES = ("LATENT",)
+    FUNCTION = "sample"
+    CATEGORY = "sampling/custom_sampling"
+
+    def sample(
+        self, noise, guider, sampler, sigmas, latent_image, vae,
+        transition_step, lowres_scale, align_multiple, rho, w_min, w_max,
+        frequency_decoupled, hf_preserve_ratio,
+    ):
+        import latent_preview
+
+        cfg = ProgressiveLiftConfig(
+            transition_step=int(transition_step),
+            lowres_scale=float(lowres_scale),
+            align_multiple=int(align_multiple),
+            rho=float(rho),
+            w_min=float(w_min),
+            w_max=float(w_max),
+            frequency_decoupled=bool(frequency_decoupled),
+            hf_preserve_ratio=float(hf_preserve_ratio),
+        )
+        cb = latent_preview.prepare_callback(guider.model_patcher, int(sigmas.numel()) - 1)
+        out = run_progressive_lift_sampling(
+            guider, noise, sigmas, latent_image, vae, cfg, sampler=sampler, callback=cb
+        )
+        return (out,)
+
+class ResolutionGatedAttentionPatch:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "model": ("MODEL",),
+                "lowres_backend": (["sdpa", "sage", "kitchen"],),
+                "highres_backend": (["kitchen", "sage", "sdpa"],),
+                "highres_min_tokens": ("INT", {"default": 10000, "min": 1024, "max": 262144, "step": 512}),
+            }
+        }
+
+    RETURN_TYPES = ("MODEL",)
+    FUNCTION = "patch"
+    CATEGORY = "model_patches/attention"
+
+    def patch(self, model, lowres_backend, highres_backend, highres_min_tokens):
+        patched = install_resolution_gated_attention_patch(
+            model,
+            exact_fn=get_exact_backend(lowres_backend),
+            fast_fn=get_exact_backend(highres_backend),
+            highres_min_tokens=int(highres_min_tokens),
+        )
+        return (patched,)
+
+class SamplerLCMProgressiveLift:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "vae": ("VAE",),
+                "s_noise": ("FLOAT", {"default": 1.1, "min": 0.0, "max": 10.0, "step": 0.01}),
+                "s_noise_end": ("FLOAT", {"default": 0.9, "min": 0.0, "max": 10.0, "step": 0.01}),
+                "noise_clip_std": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 10.0, "step": 0.01}),
+                "transition_step": ("INT", {"default": 4, "min": 0, "max": 64, "step": 1}),
+                "lowres_scale": ("FLOAT", {"default": 0.5, "min": 0.25, "max": 1.0, "step": 0.05}),
+                "align_multiple": ("INT", {"default": 2, "min": 1, "max": 16, "step": 1}),
+                "rho": ("FLOAT", {"default": 0.65, "min": 0.0, "max": 1.0, "step": 0.05}),
+                "w_min": ("FLOAT", {"default": 0.8, "min": 0.0, "max": 1.0, "step": 0.05}),
+                "w_max": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.0, "step": 0.05}),
+                "frequency_decoupled": ("BOOLEAN", {"default": True}),
+                "hf_preserve_ratio": ("FLOAT", {"default": 0.30, "min": 0.0, "max": 1.0, "step": 0.05}),
+                "tile_size": ("INT", {"default": 512, "min": 256, "max": 1024, "step": 64}),
+            }
+        }
+
+    RETURN_TYPES = ("SAMPLER",)
+    FUNCTION = "get_sampler"
+    CATEGORY = "sampling/custom_sampling/samplers"
+    DESCRIPTION = (
+        "Single-pass progressive-resolution LCM sampler (drop-in replacement for SamplerLCM). "
+        "Preserves s_noise->s_noise_end schedule with tiled pixel-VAE anchoring."
+    )
+
+    def get_sampler(
+        self,
+        vae,
+        s_noise,
+        s_noise_end,
+        noise_clip_std,
+        transition_step,
+        lowres_scale,
+        align_multiple,
+        rho,
+        w_min,
+        w_max,
+        frequency_decoupled,
+        hf_preserve_ratio,
+        tile_size,
+    ):
+        import comfy.samplers
+
+        cfg = ProgressiveLiftConfig(
+            transition_step=int(transition_step),
+            lowres_scale=float(lowres_scale),
+            align_multiple=int(align_multiple),
+            rho=float(rho),
+            w_min=float(w_min),
+            w_max=float(w_max),
+            frequency_decoupled=bool(frequency_decoupled),
+            hf_preserve_ratio=float(hf_preserve_ratio),
+        )
+        sampler = comfy.samplers.KSAMPLER(
+            sample_lcm_progressive,
+            extra_options={
+                "s_noise": float(s_noise),
+                "s_noise_end": float(s_noise_end),
+                "noise_clip_std": float(noise_clip_std),
+                "vae": vae,
+                "lift_config": cfg,
+                "tile_size": int(tile_size),
+                "tile_overlap": 64,
+            },
+        )
+        return (sampler,)
+
 NODE_CLASS_MAPPINGS = {
+    "SamplerLCMProgressiveLift": SamplerLCMProgressiveLift,
+    "ProgressiveLiftSampler": ProgressiveLiftSampler,
+    "ResolutionGatedAttentionPatch": ResolutionGatedAttentionPatch,
     "PostCFGCachePatch": PostCFGCachePatch,
     "PostCFGCacheStats": PostCFGCacheStats,
     "DiTFastAttnPatch": DiTFastAttnPatch,
@@ -997,6 +1151,9 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "SamplerLCMProgressiveLift": "LCM Progressive Lift (drop-in SamplerLCM)",
+    "ProgressiveLiftSampler": "Progressive Lift Sampler (4D/5D)",
+    "ResolutionGatedAttentionPatch": "Resolution-Gated Attention (Stage2 fast)",
     "PostCFGCachePatch": "Post-CFG 2nd-Order Cache (MOSS target)",
     "PostCFGCacheStats": "Post-CFG Cache Stats",
     "DiTFastAttnPatch": "Collaborative Attention · Residual Cache",

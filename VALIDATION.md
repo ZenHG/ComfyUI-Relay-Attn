@@ -241,3 +241,14 @@ PostCFGCachePatch 挂 UNETLoader→PostCFG→ModelAttentionBackend，PREDICT_NOI
 | strict_lossless + Sage(auto) | 57.9s | 7 | 0.9885 | 37.1 | 0.0107 |
 
 **证伪**：Sage 加挂无提速（57.9≈57.2s，轨迹缓存已砍贵步，剩余计算步 Sage int8 省的不抵 patch 开销），且画质反降（0.995→0.9885，Sage int8 注意力误差叠加缓存误差 + gate rate_k 变化少跳 1 步）。此前「Sage 67.1s/0.9896」为 node21（含 FilmV2 颗粒）所测，不可比。Sage 在 H3 视频长序列有效，MOSS 短序列 DiT 上无效（轨迹缓存已吃主要收益）→ 不纳入交付。
+
+### H3-Image 原生分辨率曲线 + ProgressiveLift 负结果（2026-11-29，LCM6步/kitchen/无LoRA/VAEDecodeTiled，11.91GiB）
+| 分辨率 | latent/tokens | 真实运行 | OOM |
+|---|---|---:|---|
+| 1MP 2048² | 128×128/4096 | 13.3s | 否 |
+| 8MP 3840×2176 | 240×136/8160 | 41.3s | 否 |
+| 33MP 7680×4320 | 480×270/32400 | 120.9s | 否 |
+
+- H3-Image 原生直出到 8K 不 OOM；2048² 已 13.3s 无需加速；TiledUpscale 接力点 >8K。
+- ProgressiveLift 像素锚 rho1.0 在 2048² = 51.1s（vs baseline 13.3s，净亏 37.8s）——像素 VAE 往返成本 > 低分步节省，H3-Image 不做加速。
+- 单趟 SamplerLCMProgressiveLift（s_noise 连续 + tiled 像素锚）已修双段废图（lift mean/std 同量级、s_noise 1.1→0.9 不重置），但速度无收益。
