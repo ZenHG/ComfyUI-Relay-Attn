@@ -254,9 +254,9 @@ def compare_audio(
     cand_frames = cand[: (cand.shape[0] // hop) * hop].reshape(-1, hop, 2)
 
     def _icc(fr):
-        l, r = fr[:, :, 0], fr[:, :, 1]
-        num = np.mean((l - l.mean(1, keepdims=True)) * (r - r.mean(1, keepdims=True)), axis=1)
-        den = l.std(1) * r.std(1) + 1e-12
+        lf, r = fr[:, :, 0], fr[:, :, 1]
+        num = np.mean((lf - lf.mean(1, keepdims=True)) * (r - r.mean(1, keepdims=True)), axis=1)
+        den = lf.std(1) * r.std(1) + 1e-12
         return num / den
 
     ref_anti = float(np.mean(_icc(ref_frames) < -0.2))

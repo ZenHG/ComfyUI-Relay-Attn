@@ -61,8 +61,10 @@ class L2EvalTests(unittest.TestCase):
     def test_self_check_ref_blocks_drift(self):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
-            ref = Path(tmp) / "ref"; live = Path(tmp) / "live"
-            ref.mkdir(); live.mkdir()
+            ref = Path(tmp) / "ref"
+            live = Path(tmp) / "live"
+            ref.mkdir()
+            live.mkdir()
             for step, sigma in ((3, 0.952), (5, 0.878)):
                 _make_snapshot(ref, step, sigma, seed=300 + step)
                 _make_snapshot(live, step, sigma, seed=300 + step)  # identical

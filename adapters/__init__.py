@@ -9,6 +9,8 @@ __all__ = [
     "H3LayoutAdapter",
     "H3StaticKVAdapter",
     "RUNTIME_KEY",
+    "BLOCK_SPARSE_RUNTIME_KEY",
+    "REBLOCK_REUSE_RUNTIME_KEY",
     "adapter_names",
     "extract_h3_segment_spec",
     "get_model_adapter",
@@ -28,7 +30,7 @@ def get_model_adapter(name, **kwargs):
         raise ValueError(f"Unknown model adapter: {name!r}") from error
     return factory(**kwargs)
 
-from .h3_block_sparse import BLOCK_SPARSE_RUNTIME_KEY, H3BlockSparsePatcher
+from .h3_block_sparse import BLOCK_SPARSE_RUNTIME_KEY, H3BlockSparsePatcher  # noqa: E402
 
 _BLOCK_SPARSE_ADAPTERS = {
     "h3_canonical_bf16_sink": H3BlockSparsePatcher,
@@ -43,7 +45,7 @@ def build_block_sparse_patcher(name: str, policy, *, producer_chunk: int = 16384
         raise ValueError(f"Unknown block-sparse adapter: {name!r}")
     return cls(policy, producer_chunk=producer_chunk)
 
-from .h3_reblock_reuse import H3ReblockReusePatcher, REBLOCK_REUSE_RUNTIME_KEY
+from .h3_reblock_reuse import H3ReblockReusePatcher, REBLOCK_REUSE_RUNTIME_KEY  # noqa: E402
 
 _REBLOCK_REUSE_ADAPTERS = {
     "h3_landmark_tree_reuse": H3ReblockReusePatcher,

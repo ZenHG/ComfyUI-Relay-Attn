@@ -179,7 +179,6 @@ def pack_perm_entry(
 
     with pause_malloc_graph():
         if effective_mode == "cpu_pinned":
-            pin = q_perm.is_cuda
             qp_cpu = q_perm.detach().to(device="cpu", copy=True)
             qi_cpu = q_inv.detach().to(device="cpu", copy=True)
             kp_cpu = None if shared_qk else k_perm.detach().to(device="cpu", copy=True)

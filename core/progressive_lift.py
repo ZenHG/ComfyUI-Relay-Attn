@@ -15,7 +15,8 @@ def spatial_resize_latent(latent: torch.Tensor, target_hw: tuple[int, int], *, m
     if latent.ndim == 4:
         return latent if latent.shape[-2:] == (th, tw) else F.interpolate(latent, size=(th, tw), mode=mode, align_corners=ac)
     b, c, t, h, w = latent.shape
-    if (h, w) == (th, tw): return latent
+    if (h, w) == (th, tw):
+        return latent
     flat = latent.permute(0, 2, 1, 3, 4).reshape(b * t, c, h, w)
     return F.interpolate(flat, size=(th, tw), mode=mode, align_corners=ac).reshape(b, t, c, th, tw).permute(0, 2, 1, 3, 4).contiguous()
 
@@ -42,7 +43,8 @@ def compute_artifact_blend_mask(z_direct, z_pixel, *, rho, w_min, w_max, frequen
         zd = z_direct.permute(0, 2, 1, 3, 4).reshape(b * t, c, h, w).float()
         zp = z_pixel.permute(0, 2, 1, 3, 4).reshape(b * t, c, h, w).float()
     else:
-        b, c, h, w = z_direct.shape; t = 1
+        b, c, h, w = z_direct.shape
+        t = 1
         zd, zp = z_direct.float(), z_pixel.float()
     if rho <= 0.0:
         return torch.zeros((b, 1, t, h, w) if is_5d else (b, 1, h, w), dtype=z_direct.dtype, device=z_direct.device)

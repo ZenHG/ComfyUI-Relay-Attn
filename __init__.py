@@ -14,6 +14,6 @@ if _PACKAGE not in sys.modules:
     module.__path__ = [str(Path(__file__).resolve().parent)]
     sys.modules[_PACKAGE] = module
 
-from _collaborative_attention_core.nodes import NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS
+from _collaborative_attention_core.nodes import NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS  # noqa: E402
 
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]
