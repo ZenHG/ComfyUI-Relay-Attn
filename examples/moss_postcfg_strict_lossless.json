@@ -1,0 +1,545 @@
+{
+  "nodes": [
+    {
+      "id": 1,
+      "type": "EmptyFlux2LatentImage",
+      "pos": [
+        0,
+        0
+      ],
+      "size": [
+        320,
+        220
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "out",
+          "type": "*",
+          "links": []
+        }
+      ],
+      "widgets_values": [
+        1024,
+        1024,
+        1
+      ]
+    },
+    {
+      "id": 10,
+      "type": "UNETLoader",
+      "pos": [
+        340,
+        0
+      ],
+      "size": [
+        320,
+        220
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "out",
+          "type": "*",
+          "links": []
+        }
+      ],
+      "widgets_values": [
+        "1111_hina_MOSSImage_R4_bf16.safetensors",
+        "default"
+      ]
+    },
+    {
+      "id": 2,
+      "type": "VAELoader",
+      "pos": [
+        680,
+        0
+      ],
+      "size": [
+        320,
+        220
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "out",
+          "type": "*",
+          "links": []
+        }
+      ],
+      "widgets_values": [
+        "flux2-vae.safetensors"
+      ]
+    },
+    {
+      "id": 25,
+      "type": "SeedNode",
+      "pos": [
+        1020,
+        0
+      ],
+      "size": [
+        320,
+        220
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "out",
+          "type": "*",
+          "links": []
+        }
+      ],
+      "widgets_values": [
+        837557963393489
+      ]
+    },
+    {
+      "id": 6,
+      "type": "CLIPLoader",
+      "pos": [
+        0,
+        280
+      ],
+      "size": [
+        320,
+        220
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "out",
+          "type": "*",
+          "links": []
+        }
+      ],
+      "widgets_values": [
+        "qwen3.5_9b_int8_convrot.safetensors",
+        "moss_image",
+        "default"
+      ]
+    },
+    {
+      "id": 3,
+      "type": "CLIPTextEncode",
+      "pos": [
+        340,
+        280
+      ],
+      "size": [
+        320,
+        220
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "*",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "type": "*",
+          "links": []
+        }
+      ],
+      "widgets_values": [
+        ""
+      ]
+    },
+    {
+      "id": 5,
+      "type": "CLIPTextEncode",
+      "pos": [
+        680,
+        280
+      ],
+      "size": [
+        320,
+        220
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "*",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "type": "*",
+          "links": []
+        }
+      ],
+      "widgets_values": [
+        "A Japanese woman, delicate feminine facial features, soft rounded cheeks, short chin, downturned tareme doe eyes, prominent under-eye aegyo-sal, gentle curved soft eyebrows, soft-button nose, small pouty mouth with translucent glossy pink lips, translucent matte alabaster skin, pink blush swept high on the cheekbones directly under the eyes (Igari style makeup), delicate see-through pieced bangs (shishi bangs), elegant Japanese aesthetic, soft diffused warm light.\n\nShe with a wide-eyed, innocent expression, blinking slowly as if completely confused by the situation, a look of pure purity and naivety, wearing a white lace vintage blouse with a high collar, her hands clasped together near her chin, soft ethereal lighting making her skin glow.\n"
+      ]
+    },
+    {
+      "id": 1007,
+      "type": "PostCFGCachePatch",
+      "pos": [
+        1020,
+        280
+      ],
+      "size": [
+        320,
+        220
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "*",
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "type": "*",
+          "links": []
+        }
+      ],
+      "widgets_values": [
+        "strict_lossless",
+        "denoised",
+        2,
+        0.75,
+        0.12,
+        0.15,
+        0.95,
+        5,
+        2,
+        1,
+        0.25
+      ]
+    },
+    {
+      "id": 7,
+      "type": "SkipLayerGuidanceDiTSimple",
+      "pos": [
+        0,
+        560
+      ],
+      "size": [
+        320,
+        220
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "*",
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "type": "*",
+          "links": []
+        }
+      ],
+      "widgets_values": [
+        "",
+        "22",
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "id": 100,
+      "type": "ModelAttentionBackend",
+      "pos": [
+        340,
+        560
+      ],
+      "size": [
+        320,
+        220
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "*",
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "type": "*",
+          "links": []
+        }
+      ],
+      "widgets_values": [
+        "pytorch attention"
+      ]
+    },
+    {
+      "id": 8,
+      "type": "KSampler",
+      "pos": [
+        680,
+        560
+      ],
+      "size": [
+        320,
+        220
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "seed",
+          "type": "*",
+          "link": 6
+        },
+        {
+          "name": "model",
+          "type": "*",
+          "link": 7
+        },
+        {
+          "name": "positive",
+          "type": "*",
+          "link": 8
+        },
+        {
+          "name": "negative",
+          "type": "*",
+          "link": 9
+        },
+        {
+          "name": "latent_image",
+          "type": "*",
+          "link": 10
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "type": "*",
+          "links": []
+        }
+      ],
+      "widgets_values": [
+        30,
+        3.0,
+        "euler",
+        "sgm_uniform",
+        1.0
+      ]
+    },
+    {
+      "id": 11,
+      "type": "VAEDecode",
+      "pos": [
+        1020,
+        560
+      ],
+      "size": [
+        320,
+        220
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "*",
+          "link": 11
+        },
+        {
+          "name": "vae",
+          "type": "*",
+          "link": 12
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "type": "*",
+          "links": []
+        }
+      ],
+      "widgets_values": []
+    },
+    {
+      "id": 101,
+      "type": "SaveImage",
+      "pos": [
+        0,
+        840
+      ],
+      "size": [
+        320,
+        220
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "*",
+          "link": 13
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "type": "*",
+          "links": []
+        }
+      ],
+      "widgets_values": [
+        "collaborative_attention/moss_postcfg"
+      ]
+    }
+  ],
+  "links": [
+    [
+      1,
+      6,
+      0,
+      3,
+      0,
+      "*"
+    ],
+    [
+      2,
+      6,
+      0,
+      5,
+      0,
+      "*"
+    ],
+    [
+      3,
+      10,
+      0,
+      1007,
+      0,
+      "*"
+    ],
+    [
+      4,
+      1007,
+      0,
+      7,
+      0,
+      "*"
+    ],
+    [
+      5,
+      7,
+      0,
+      100,
+      0,
+      "*"
+    ],
+    [
+      6,
+      25,
+      0,
+      8,
+      0,
+      "*"
+    ],
+    [
+      7,
+      100,
+      0,
+      8,
+      1,
+      "*"
+    ],
+    [
+      8,
+      5,
+      0,
+      8,
+      2,
+      "*"
+    ],
+    [
+      9,
+      3,
+      0,
+      8,
+      3,
+      "*"
+    ],
+    [
+      10,
+      1,
+      0,
+      8,
+      4,
+      "*"
+    ],
+    [
+      11,
+      8,
+      0,
+      11,
+      0,
+      "*"
+    ],
+    [
+      12,
+      2,
+      0,
+      11,
+      1,
+      "*"
+    ],
+    [
+      13,
+      11,
+      0,
+      101,
+      0,
+      "*"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {},
+  "version": 0.4
+}
