@@ -23,6 +23,8 @@ try:
     from .residual import probe_relative_error
     from .runtime import AttentionRuntime, StepTracker
     from .core.layer_precision import LayerPrecisionPolicy, parse_index_set
+    from .core.tri_axis_accel import TriAxisPolicy
+    from .tri_axis_patcher import TriAxisAccelPatcher
     from .layer_precision_patcher import install_layer_precision_patch, LAYER_PRECISION_RUNTIME_KEY
     from .adapters import reblock_reuse_adapter_names, build_reblock_reuse_patcher
     from .core.reblock_schedule import SpatiotemporalReusePolicy, parse_step_or_layer_set
@@ -42,6 +44,8 @@ except ImportError:  # standalone source-tree tests
     from residual import probe_relative_error
     from runtime import AttentionRuntime, StepTracker
     from core.layer_precision import LayerPrecisionPolicy, parse_index_set
+    from core.tri_axis_accel import TriAxisPolicy
+    from tri_axis_patcher import TriAxisAccelPatcher
     from layer_precision_patcher import install_layer_precision_patch, LAYER_PRECISION_RUNTIME_KEY
     from adapters import reblock_reuse_adapter_names, build_reblock_reuse_patcher
     from core.reblock_schedule import SpatiotemporalReusePolicy, parse_step_or_layer_set
@@ -871,6 +875,59 @@ class SpatiotemporalReblockReuseStats:
         return values
 
 
+class TriAxisTrajectoryForecastPatch:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "model": ("MODEL",),
+                "preset": (["balanced_2.5x", "aggressive_3.2x", "guidance_only_1.5x", "custom"],),
+                "temporal_stride": ("INT", {"default": 2, "min": 1, "max": 5, "step": 1}),
+                "temporal_warmup_steps": ("INT", {"default": 4, "min": 1, "max": 12, "step": 1}),
+                "temporal_tail_exact_steps": ("INT", {"default": 2, "min": 0, "max": 8, "step": 1}),
+                "temporal_order": ("INT", {"default": 2, "min": 0, "max": 2, "step": 1}),
+                "guidance_every_k_cond": ("INT", {"default": 2, "min": 1, "max": 6, "step": 1}),
+                "guidance_warmup_steps": ("INT", {"default": 3, "min": 1, "max": 10, "step": 1}),
+                "guidance_cutoff_step": ("INT", {"default": 24, "min": -1, "max": 100, "step": 1}),
+                "guidance_tail_decay": ("FLOAT", {"default": 0.85, "min": 0.5, "max": 1.0, "step": 0.05}),
+            }
+        }
+
+    RETURN_TYPES = ("MODEL",)
+    FUNCTION = "patch"
+    CATEGORY = "model_patches/acceleration"
+
+    def patch(
+        self,
+        model,
+        preset,
+        temporal_stride,
+        temporal_warmup_steps,
+        temporal_tail_exact_steps,
+        temporal_order,
+        guidance_every_k_cond,
+        guidance_warmup_steps,
+        guidance_cutoff_step,
+        guidance_tail_decay,
+    ):
+        presets = {
+            "guidance_only_1.5x": dict(temporal_stride=1, guidance_every_k_cond=2, guidance_warmup_steps=3, guidance_cutoff_step=24),
+            "balanced_2.5x": dict(temporal_stride=2, temporal_warmup_steps=4, temporal_tail_exact_steps=2, guidance_every_k_cond=2, guidance_warmup_steps=3, guidance_cutoff_step=24),
+            "aggressive_3.2x": dict(temporal_stride=3, temporal_warmup_steps=4, temporal_tail_exact_steps=2, guidance_every_k_cond=2, guidance_warmup_steps=3, guidance_cutoff_step=22),
+        }
+        cfg = presets.get(preset, {})
+        policy = TriAxisPolicy(
+            temporal_stride=int(cfg.get("temporal_stride", temporal_stride)),
+            temporal_warmup_steps=int(cfg.get("temporal_warmup_steps", temporal_warmup_steps)),
+            temporal_tail_exact_steps=int(cfg.get("temporal_tail_exact_steps", temporal_tail_exact_steps)),
+            temporal_order=int(temporal_order),
+            guidance_every_k_cond=int(cfg.get("guidance_every_k_cond", guidance_every_k_cond)),
+            guidance_warmup_steps=int(cfg.get("guidance_warmup_steps", guidance_warmup_steps)),
+            guidance_cutoff_step=int(cfg.get("guidance_cutoff_step", guidance_cutoff_step)),
+            guidance_tail_decay=float(guidance_tail_decay),
+        )
+        return (TriAxisAccelPatcher(policy).patch(model),)
+
 NODE_CLASS_MAPPINGS = {
     "DiTFastAttnPatch": DiTFastAttnPatch,
     "ContextWindowPatch": ContextWindowPatch,
@@ -881,6 +938,7 @@ NODE_CLASS_MAPPINGS = {
     "LayerSelectivePrecisionStats": LayerSelectivePrecisionStats,
     "SpatiotemporalReblockReusePatch": SpatiotemporalReblockReusePatch,
     "SpatiotemporalReblockReuseStats": SpatiotemporalReblockReuseStats,
+    "TriAxisTrajectoryForecastPatch": TriAxisTrajectoryForecastPatch,
     "StaticKVPatch": StaticKVPatch,
     "CanonicalBlockSparsePatch": CanonicalBlockSparsePatch,
     "CanonicalBlockSparseStats": CanonicalBlockSparseStats,
@@ -897,6 +955,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "LayerSelectivePrecisionStats": "Collaborative Layer-Selective Precision Stats",
     "SpatiotemporalReblockReusePatch": "Collaborative Spatiotemporal Reblock Reuse (M4A-2)",
     "SpatiotemporalReblockReuseStats": "Collaborative Spatiotemporal Reblock Reuse Stats",
+    "TriAxisTrajectoryForecastPatch": "Collaborative Tri-Axis Trajectory Forecast (I-2)",
     "StaticKVPatch": "Collaborative Static K/V · Instrument",
     "CanonicalBlockSparsePatch": "Collaborative Canonical Block-Sparse (M2A)",
     "CanonicalBlockSparseStats": "Collaborative Canonical Block-Sparse Stats",
