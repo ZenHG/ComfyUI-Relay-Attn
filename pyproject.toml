@@ -19,9 +19,9 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-Repository = "https://github.com/Newgolem-gg/ComfyUI-Relay-Attn"
-Homepage = "https://github.com/Newgolem-gg/ComfyUI-Relay-Attn"
-Issues = "https://github.com/Newgolem-gg/ComfyUI-Relay-Attn/issues"
+Repository = "https://github.com/ZenHG/ComfyUI-Relay-Attn"
+Homepage = "https://github.com/ZenHG/ComfyUI-Relay-Attn"
+Issues = "https://github.com/ZenHG/ComfyUI-Relay-Attn/issues"
 
 [tool.ruff]
 line-length = 120
@@ -34,10 +34,10 @@ ignore = ["E501", "E731"]
 
 # 宿主版本下限用官方字段（宿主 comfy_config/config_parser.py 读 comfy_data["requires-comfyui"]）。
 [tool.comfy]
-requires-comfyui = ">=0.42.0"
+requires-comfyui = ">=0.45.0"
 # 发布前必填（registry.comfy.org 注册发布者后获得，全局唯一、发布后不可改）：
-# PublisherId = "your-publisher-id"
+PublisherId = "zenhg"
 DisplayName = "Relay-Attn"
 # Icon / Banner 需公网 raw 直链（推到 main 后填）：
-Icon = "https://raw.githubusercontent.com/Newgolem-gg/ComfyUI-Relay-Attn/main/assets/icon.png"
-Banner = "https://raw.githubusercontent.com/Newgolem-gg/ComfyUI-Relay-Attn/main/assets/banner.png"
+Icon = "https://raw.githubusercontent.com/ZenHG/ComfyUI-Relay-Attn/main/assets/icon.png"
+Banner = "https://raw.githubusercontent.com/ZenHG/ComfyUI-Relay-Attn/main/assets/banner.png"

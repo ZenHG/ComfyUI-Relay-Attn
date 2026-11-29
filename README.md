@@ -1,24 +1,23 @@
 # Relay-Attn
 
 <p align="center"><img src="assets/banner.png" width="100%" alt="Relay-Attn"></p>
-<p align="center"><img src="assets/icon.png" width="120" alt="Relay-Attn icon"></p>
 
 Relay-Attn 是 ComfyUI 协同加速节点包：轨迹缓存减少计算步数，attention 后端降低剩余步骤的单步成本。核心层零模型名，MOSS/H3 只作为验证负载。
 
 | 项目 | 值 |
 |---|---|
 | 版本 | `1.0.0`（V1.0） |
-| 仓库 | https://github.com/Newgolem-gg/ComfyUI-Relay-Attn |
+| 仓库 | https://github.com/ZenHG/ComfyUI-Relay-Attn |
 | Registry id | `relay-attn` |
 | 许可 | MIT，见 `LICENSE` / `THIRD-PARTY-NOTICES.md` |
-| 宿主 | ComfyUI ≥ 0.42.0 |
+| 宿主 | ComfyUI ≥ 0.45.0 |
 | 基础依赖 | 宿主提供 torch / comfy / einops；Kitchen/Sage/FA4/Sparge/Sol 需可选原生包 |
 
 ## 快速开始
 
 1. 在 `ComfyUI/custom_nodes/` 执行：
    ```bash
-   git clone https://github.com/Newgolem-gg/ComfyUI-Relay-Attn.git
+   git clone https://github.com/ZenHG/ComfyUI-Relay-Attn.git
    ```
    重启 ComfyUI。
 2. 从 `examples/` 拖入 UI 工作流，或使用对应 `.api.json`。
@@ -29,7 +28,7 @@ Relay-Attn 是 ComfyUI 协同加速节点包：轨迹缓存减少计算步数，
 | `moss_postcfg_strict_lossless` | MOSS 生图无损默认 |
 | `moss_postcfg_fast_turbo` | MOSS 感知提速 |
 | `moss_ditfastattn_window_sparse` | attention 级稀疏小样 |
-| `h3_image_postcfg` | H3-Image LCM 6-step + Kitchen |
+| `h3_image_postcfg` | H3-Image LCM 6-step + Kitchen 速度预览（严格质量未过） |
 
 模型前置：MOSS 需 MOSSImage R4、Qwen3.5 text encoder、Flux2 VAE；H3-Image 需 MiniMax H3 Image 模型/CLIP/VAE 与 Kitchen。
 
@@ -48,6 +47,9 @@ Relay-Attn 是 ComfyUI 协同加速节点包：轨迹缓存减少计算步数，
 | `DiTFastAttnPatch` | dense/approximate backend + 残差窗口调度 |
 | `PostCFGCacheStats` | 读取缓存 computed/skipped |
 | `RelayAttnStats` | 读取 exact/approximate/probe/fallback 计数 |
+| `ResolutionGatedAttentionPatch` | 按 token 数切换 dense/full-attention 后端 |
+| `ContextWindowPatch` | 模型无关 1D/2D 重叠窗口 |
+| `ContextWindowStats` | 读取 context window 覆盖与融合统计 |
 
 两个 patch 正交：缓存跳整步，后端降低剩余步骤成本。
 

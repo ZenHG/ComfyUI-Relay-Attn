@@ -3,7 +3,7 @@
 ComfyUI 协同加速节点包：`PostCFGCachePatch` 减少计算步数，`DiTFastAttnPatch` 降低剩余步骤的单步成本。
 
 - 版本：`1.0.0`（V1.0）
-- 仓库：https://github.com/Newgolem-gg/ComfyUI-Relay-Attn
+- 仓库：https://github.com/ZenHG/ComfyUI-Relay-Attn
 - Registry id：`relay-attn`
 - 许可：MIT
 
@@ -11,7 +11,7 @@ ComfyUI 协同加速节点包：`PostCFGCachePatch` 减少计算步数，`DiTFas
 
 1. 克隆到 `ComfyUI/custom_nodes/` 并重启：
    ```bash
-   git clone https://github.com/Newgolem-gg/ComfyUI-Relay-Attn.git
+   git clone https://github.com/ZenHG/ComfyUI-Relay-Attn.git
    ```
 2. 加载 `examples/` 中的 UI 或 API 工作流。
 3. MOSS 用 Euler 30-step/CFG3+SLG；H3-Image 用 LCM 6-step/CFG1，不能跨模型直接比较耗时。

@@ -137,7 +137,7 @@
   "101": {
     "class_type": "SaveImage",
     "inputs": {
-      "filename_prefix": "moss_ditfastattn_ab/window_sparse/raw",
+      "filename_prefix": "relay_attn/moss_ditfastattn",
       "images": [
         "11",
         0

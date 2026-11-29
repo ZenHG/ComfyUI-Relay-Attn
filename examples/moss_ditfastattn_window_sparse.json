@@ -88,32 +88,6 @@
       ]
     },
     {
-      "id": 21,
-      "type": "SaveImage",
-      "pos": [
-        1020,
-        0
-      ],
-      "size": [
-        320,
-        220
-      ],
-      "flags": {},
-      "order": 3,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "name": "out",
-          "type": "*",
-          "links": []
-        }
-      ],
-      "widgets_values": [
-        "relay_attn/ditfastattn_window"
-      ]
-    },
-    {
       "id": 6,
       "type": "CLIPLoader",
       "pos": [
@@ -416,7 +390,7 @@
         }
       ],
       "widgets_values": [
-        "moss_ditfastattn_ab/window_sparse/raw"
+        "relay_attn/moss_ditfastattn"
       ]
     }
   ],

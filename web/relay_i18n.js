@@ -18,6 +18,12 @@ export const NODES = {
     ResolutionGatedAttentionPatch: { zh: "🔳 分辨率门控注意力", en: "🔳 Resolution-Gated Attn", legacy: "ResolutionGatedAttentionPatch" },
     SamplerLCMProgressiveLift: { zh: "🔼 LCM渐进采样", en: "🔼 LCM Progressive", legacy: "SamplerLCMProgressiveLift" },
     RelayAttnStats: { zh: "📊 Relay-Attn 统计", en: "📊 Relay-Attn Stats", legacy: "RelayAttnStats" },
+    ContextWindowPatch: { zh: "🪟 Relay-Attn 上下文窗口", en: "🪟 Relay-Attn Context Windows", legacy: "ContextWindowPatch" },
+    ContextWindowStats: { zh: "📊 Relay-Attn 上下文窗口统计", en: "📊 Relay-Attn Context Stats", legacy: "ContextWindowStats" },
+    LayerSelectivePrecisionStats: { zh: "📊 Relay-Attn 分层精度统计", en: "📊 Relay-Attn Layer Precision Stats", legacy: "LayerSelectivePrecisionStats" },
+    SpatiotemporalReblockReuseStats: { zh: "📊 Relay-Attn 时空复用统计", en: "📊 Relay-Attn Reblock Reuse Stats", legacy: "SpatiotemporalReblockReuseStats" },
+    CanonicalBlockSparseStats: { zh: "📊 Relay-Attn 块稀疏统计", en: "📊 Relay-Attn Block Sparse Stats", legacy: "CanonicalBlockSparseStats" },
+    StaticKVStats: { zh: "📊 Relay-Attn 静态KV统计", en: "📊 Relay-Attn Static KV Stats", legacy: "StaticKVStats" },
 };
 
 // widget 名：中文取 LABELS，英文取 LABELS_EN；只对本包节点生效。

@@ -44,7 +44,6 @@ REBLOCK_REUSE_RUNTIME_KEY = "spatiotemporal_reblock_reuse_runtime"
 _ACTIVE_SESSION: contextvars.ContextVar = contextvars.ContextVar(
     "_relay_active_reblock_reuse_session", default=None
 )
-_HOOKED_BACKEND_MODULES: set[int] = set()
 _SPARK_NODE_DIR_NAMES = ("ComfyUI-Spark-H3",)
 
 
@@ -112,16 +111,12 @@ def _find_spark_backend_modules() -> list[Any]:
 
 def _install_backend_reblock_hook(backend_mod: Any) -> None:
     """Idempotently wrap ``backend_mod._comfy_reblock_permutations`` with ContextVar dispatch."""
-    mod_id = id(backend_mod)
-    if mod_id in _HOOKED_BACKEND_MODULES:
-        return
     original_fn = backend_mod._comfy_reblock_permutations
     try:
         already = bool(getattr(original_fn, "_relay_reblock_hooked", False))
     except Exception:
         already = False
     if already:
-        _HOOKED_BACKEND_MODULES.add(mod_id)
         return
 
     def hooked_reblock_permutations(
@@ -241,7 +236,6 @@ def _install_backend_reblock_hook(backend_mod: Any) -> None:
     hooked_reblock_permutations._relay_reblock_hooked = True
     hooked_reblock_permutations._relay_original = original_fn
     backend_mod._comfy_reblock_permutations = hooked_reblock_permutations
-    _HOOKED_BACKEND_MODULES.add(mod_id)
 
 
 @dataclass

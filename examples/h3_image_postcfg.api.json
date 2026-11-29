@@ -144,7 +144,7 @@
   "12": {
     "class_type": "SaveImage",
     "inputs": {
-      "filename_prefix": "relay_attn/h3_image",
+      "filename_prefix": "relay_attn/h3_image_preview",
       "images": [
         "11",
         0
