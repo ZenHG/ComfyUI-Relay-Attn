@@ -95,6 +95,9 @@ class DiTFastAttnPatch:
                 "model": ("MODEL",),
                 "exact_backend": (["sdpa", "kitchen", "sage", "sage3", "flash", "flash4", "xformers"],),
                 "approximate_backend": (["window_sparse", "sparge", "sol", "tome"],),
+                "quality_mode": (["strict", "balanced", "calibrated", "preview", "custom"],),
+            },
+            "optional": {
                 "topk": ("FLOAT", {"default": 0.25, "min": 0.05, "max": 1.0, "step": 0.05}),
                 "token_ratio": ("FLOAT", {"default": 0.3, "min": 0.0, "max": 1.0, "step": 0.05}),
                 "extra_tokens": ("INT", {"default": 256, "min": 0, "max": 256, "step": 64}),
@@ -104,7 +107,6 @@ class DiTFastAttnPatch:
                 "approx_end": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.0, "step": 0.05}),
                 "exact_layers": ("STRING", {"default": ""}),
                 "min_tokens": ("INT", {"default": 128, "min": 0, "max": 1048576, "step": 128}),
-                "quality_mode": (["strict", "balanced", "calibrated", "preview", "custom"],),
                 "probe_count": ("INT", {"default": 8, "min": 0, "max": 256, "step": 1}),
                 "quality_threshold": ("FLOAT", {"default": 0.02, "min": 0.0, "max": 1.0, "step": 0.005}),
                 "strict": ("BOOLEAN", {"default": True}),
@@ -118,8 +120,6 @@ class DiTFastAttnPatch:
                 "calibration_steps": ("STRING", {"default": ""}),
                 "cache_mode": (["residual", "none"],),
                 "cache_budget_mb": ("INT", {"default": 4096, "min": 0, "max": 1048576, "step": 256}),
-            },
-            "optional": {
                 "profile": ("BOOLEAN", {"default": False}),
                 "profile_output": ("STRING", {"default": ""}),
                 "step_backends": ("STRING", {"default": ""}),
