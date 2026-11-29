@@ -247,8 +247,8 @@ def attention_window_sparse(
     if q.dtype not in (torch.float16, torch.bfloat16):
         raise ValueError(f"Window-sparse backend requires fp16/bf16, got {q.dtype}")
     window_size = int(window_size)
-    if window_size < 0:
-        raise ValueError(f"window_size must be non-negative, got {window_size}")
+    if window_size < -1:
+        raise ValueError(f"window_size must be >= -1 (auto), got {window_size}")
     if skip_reshape:
         if q.ndim != 4:
             raise ValueError(f"skip_reshape=True expects 4D q, got {tuple(q.shape)}")

@@ -94,7 +94,7 @@ class DiTFastAttnPatch:
         return {
             "required": {
                 "model": ("MODEL",),
-                "exact_backend": (["sdpa", "kitchen", "sage", "sage3", "flash", "flash4", "xformers"],),
+                "exact_backend": (["sdpa", "kitchen", "sage", "flash4"],),
                 "approximate_backend": (["window_sparse", "sparge", "sol", "tome"],),
                 "quality_mode": (["strict", "balanced", "calibrated", "preview", "custom"],),
             },
@@ -751,7 +751,7 @@ class LayerSelectivePrecisionPatch:
         return {
             "required": {
                 "model": ("MODEL",),
-                "exact_backend": (["sdpa", "kitchen", "sage", "flash"],),
+                "exact_backend": (["sdpa", "kitchen", "sage", "flash4"],),
                 "fast_backend": (["kitchen", "sage", "sdpa"],),
                 "target_steps": ("STRING", {"default": "0"}),
                 "exact_layers": ("STRING", {"default": "0,1,45,48,49"}),
@@ -1040,8 +1040,8 @@ class ResolutionGatedAttentionPatch:
         return {
             "required": {
                 "model": ("MODEL",),
-                "lowres_backend": (["sdpa", "sage", "kitchen"],),
-                "highres_backend": (["kitchen", "sage", "sdpa"],),
+                "lowres_backend": (["sdpa", "kitchen", "sage", "flash4"],),
+                "highres_backend": (["kitchen", "sage", "sdpa", "flash4"],),
                 "highres_min_tokens": ("INT", {"default": 10000, "min": 1024, "max": 262144, "step": 512}),
             }
         }

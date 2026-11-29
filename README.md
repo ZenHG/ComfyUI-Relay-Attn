@@ -3,7 +3,7 @@
 通用 ComfyUI 协同加速器开发包。核心层零模型名（不按 MOSS/H3/Flux 分支），模型只作验证负载。
 
 ## 快速开始（3 步，任何用户）
-1. **安装**：克隆到 `ComfyUI/custom_nodes/`，重启 ComfyUI。零额外 pip 依赖（torch/comfy 由宿主提供）。
+1. **安装**：克隆到 `ComfyUI/custom_nodes/`，重启 ComfyUI。Base SDPA/ToMe 无额外 pip 依赖；Kitchen/Sage/FA4/Sparge/Sol 需要各自可选原生包。
 2. **加载示例**：`examples/` 里有 UI 工作流（`.json`，直接拖进画布）+ 对应 `.api.json`。
    - `moss_postcfg_strict_lossless` — 生图无损默认（SSIM 0.995）。
    - `moss_postcfg_fast_turbo` — 生图提速（1.5×，不承诺像素对齐）。
@@ -16,7 +16,7 @@
 
 **质量门**：SSIM ≥ 0.99 / PSNR ≥ 36 / LPIPS ≤ 0.02（三条同时满足）。用 `quality_gate.py` 跑同 seed A/B。
 
-> 进阶用户（节点参数 / backend / 校准 / 负结果）看下面各章；改代码的 agent 读 `AGENTS.md` + `CONTRIBUTING.md`。
+> 进阶用户（节点参数 / backend / 校准 / 负结果）看下面各章；本地开发规范与账本不随用户包分发。
 
 ## 主线（两条正交加速轴）
 1. **轨迹级 · `PostCFGCachePatch`**（生图主力）：挂 `WrappersMP.PREDICT_NOISE`（CFG/SLG 合并后）二阶阻尼牛顿外推 + 锚点门控跳步。MOSSImage R4 实测 `strict_lossless` 0.995 无损 / `fast_turbo` 1.51× 双杀原生 LazyCache。
@@ -24,7 +24,7 @@
 
 `DiTFastAttnPatch` 组合三层：
 
-1. **exact backend**：ComfyUI 注册的 SDPA / Kitchen / Sage / Flash / FA4 / xformers。
+1. **dense/full-attention backend**：本机 UI 提供 SDPA / Kitchen INT8 / Sage v2 / Flash4；后两者仍是量化/近无损，不是数学无损。
 2. **approximate backend**：局部 block-window、SpargeAttn、Sol-Attn、ToMe token merge。
 3. **DiTFastAttn 残差缓存调度**：full → residual-window → output-share；首末步保持 full。
 
@@ -114,12 +114,33 @@
 
 ## 安装 / 使用
 
-本包是 ComfyUI 自定义节点：克隆到 `ComfyUI/custom_nodes/`，重启宿主。零额外 pip 依赖（torch/comfy 由宿主提供）。
+本包是 ComfyUI 自定义节点：克隆到 `ComfyUI/custom_nodes/`，重启宿主。SDPA/ToMe 无额外 pip 依赖；Kitchen/Sage/FA4/Sparge/Sol 需要各自可选原生包。
 
 - `PostCFGCachePatch`：串在模型加载之后、采样器/guider 之前（如 `UNETLoader → PostCFGCache → SLG → Guider`）。生图首选 `strict_lossless`（无损）；要速度用 `fast_turbo`（不承诺像素对齐）。
 - `DiTFastAttnPatch`：串在模型加载之后、采样器之前；先跑 `strict`，同 seed A/B 过质量门再用 `balanced/preview`。
 - `PostCFGCacheStats` / `CollaborativeAttentionStats`：接采样后读跳步/回退统计。
 - 两个 patch 正交，可叠加（attention 级 + 轨迹级）。
+
+## Attention backend matrix
+
+`DiTFastAttnPatch` separates **dense/full-attention backends** from **approximate sparse/token backends**. Dense does not imply mathematically lossless: Kitchen and Sage are quantized. Both categories are orthogonal to `PostCFGCachePatch`: cache skips whole steps; backends reduce the cost of each remaining step.
+
+| Backend | Type | Local status | Best-fit regime | Caveat |
+|---|---|---|---|---|
+| SDPA | exact | built-in | baseline / fallback | quality reference |
+| Kitchen INT8 | exact | built-in | high-token image/video | MOSS 1024² no gain; H3-Image 4K 1.30× |
+| Sage v2 | exact | installed | nearly-lossless dense | H3 video 140.2s vs Kitchen 152s; not pixel-lossless |
+| Flash4 | exact plugin | installed/registered `flash4` | quality-first dense | near-lossless, but Kitchen faster on H3; first-use JIT |
+| window_sparse | approximate | installed | symmetric local windows | 4k–16k tokens ~1.00×; can be slower |
+| Sol-Attn | approximate | available | high-token, head_dim=128, bf16, no mask | sparse quality risk; same-seed run drift observed |
+| SpargeAttn | approximate | installed | high-token top-k, head_dim 64/128, no mask | topk trades quality for sparsity |
+| ToMe | approximate | built-in matcher | token-ratio reduction | matching/sort overhead can erase gains |
+
+`Sage3`, `FlashAttention 2`, and `xformers` are intentionally not exposed in the static UI: they are not registered in the verified local host. Install/register them separately before adding them back.
+
+Recommended routing: low-token image → `PostCFGCache`; high-token image → Kitchen/Sage v2, with Sol/Sparge only for preview or after perceptual validation; unsupported backend → explicit SDPA fallback with counters. Never treat “no error” as proof a backend ran.
+
+Measured boundary (H3-Image 4K, 6-step, same process): Sol/Sparge + aggressive PostCFG reached 1.69×/1.72×, but SSIM fell to 0.806/0.775 and PostCFG alone also failed the strict gate. This is a speed-only preview combination, not a recommended quality path.
 
 ## 验证
 
@@ -134,7 +155,7 @@ python quality_gate.py REFERENCE.png CANDIDATE.png --track image
 
 ## 当前边界
 
-- MOSSImage：PostCFGCache `strict_lossless`（唯一跨 seed 稳态无损默认档）3 seed 稳定三线全过（0.995/42.8/0.003，1.23×）；`fast_turbo`（感知提速档，不承诺像素对齐）1.51× 双杀原生 LazyCache（49.3s/0.907）。DiTFastAttn strict 亦有近无损记录；balanced 更快但未过严格门。
+- MOSSImage：PostCFGCache `strict_lossless`（唯一跨 seed 稳态无损默认档）3 seed 稳定三线全过（0.995/42.8/0.003，1.23×）；`fast_turbo`（感知提速档，不承诺像素对齐）1.51× 双杀原生 LazyCache（49.3s/0.907）。2048² 全加速实测 357.8→188.6s（1.90×），SSIM 0.979，未过严格三线。DiTFastAttn strict 亦有近无损记录；balanced 更快但未过严格门。
 - H3 Image 6-step/4k-token：runtime 统一 residual 配置无法兼顾速度和质量；官方离线校准 tracer 已通过整段输出选计划。
 - H3 tracer 计划（仅 block0/step1 使用 output-share）：52.641s vs 62.390s，SSIM 0.999831 / PSNR 65.70dB / LPIPS 0.0000327，严格质量门通过。
 - H3 全量 output-share 计划画质通过，但采样节点 29s vs baseline 23–27s，没有提速；该路线不采用。
@@ -142,4 +163,4 @@ python quality_gate.py REFERENCE.png CANDIDATE.png --track image
 - H3 CO Ref2V：全量/部分 residual cache 均触发 OOM 或 AIMDO；CPU cache 触发 access violation；fp8 cache 仍 OOM。该长序列残差路线已放弃，不再用补偿分支硬救。
 - 当前 H3 长序列只允许无缓存 backend + 严格质量门，不过就 exact。
 - H3-Image 高分辨率：原生直出 8K 不 OOM（1MP 13.3s / 8MP 41.3s / 33MP 120.9s）；ProgressiveLift 像素锚升采样在 H3-Image(16×/4步) 与 MOSS(4D/30步) 双模型证伪（质量崩），不启用；4K-8K 用 4步满分辨率 + Kitchen + VAEDecodeTiled，>8K 交 TiledUpscale。
-- 负结果全账见 `VALIDATION.md`（CALC_COND_BATCH / tri-axis / M2A / Reblock reuse / ProgressiveLift / 20步求解器 等）。
+- 负结果全账保存在本地开发文档 `docs/VALIDATION.md`（不随用户包分发）：CALC_COND_BATCH / tri-axis / M2A / Reblock reuse / ProgressiveLift / 20步求解器 等。
