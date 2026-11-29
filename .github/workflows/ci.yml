@@ -18,6 +18,33 @@ jobs:
         run: python -m ruff check .
       - name: Compile runtime Python
         run: python -m compileall -q __init__.py nodes.py core lib adapters
+      - name: Bilingual README sync
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+
+          def heads(path):
+              out = []
+              inside = False
+              for line in path.read_text(encoding="utf-8").splitlines():
+                  if re.match(r"^\s*(```|~~~)", line):
+                      inside = not inside
+                      continue
+                  if inside:
+                      continue
+                  m = re.match(r"^(#{1,6})\s+", line)
+                  if m:
+                      out.append(len(m.group(1)))
+              return out
+
+          en = Path("README.md")
+          zh = Path("README_ZH.md")
+          assert heads(en) == heads(zh), "README heading structure diverged"
+          for token in ("1.0.0", "relay-attn", "ZenHG/ComfyUI-Relay-Attn", "assets/banner.png"):
+              assert token in en.read_text(encoding="utf-8") and token in zh.read_text(encoding="utf-8"), token
+          print("docs-sync=PASS")
+          PY
       - name: Validate examples
         run: |
           python - <<'PY'

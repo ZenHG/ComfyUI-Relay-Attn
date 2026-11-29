@@ -77,8 +77,18 @@ Runtime probes are intermediate error gates; they do not replace final same-seed
 
 - MOSS 1024²: `strict_lossless` reaches 1.23× and passes all three gates across three seeds; `fast_turbo` reaches 1.51× and beats native LazyCache.
 - H3-Image 4K: Kitchen 1.11×, FA4 0.83×. Kitchen+PostCFG reaches 1.55× and Sol/Sparge+PostCFG reach 1.46–1.50× / 1.39–1.44×, but all fail the strict quality gate.
-- Qwen-Image 2.1 PE 2K: `strict_lossless` reaches 1.32× but SSIM 0.980 / LPIPS 0.026 fail the strict gate; `fast_turbo` reaches 1.44× with larger quality loss.
 - ProgressiveLift, M2A/Reblock/Anchor/StaticKV, and related research nodes are `DEV_ONLY + EXPERIMENTAL`.
 - H3-Image seed sweeps should reuse one conditioning branch to avoid repeated VL encoding; use `--cache-none` only for benchmarks.
+
+### Speedups
+
+| Workload | Configuration | Speedup | Strict gate |
+|---|---|---:|---|
+| MOSS 1024² / 30-step | PostCFG `strict_lossless` | 1.23× | PASS |
+| MOSS 1024² / 30-step | PostCFG `fast_turbo` | 1.51× | FAIL |
+| H3-Image 4K / 6-step | Kitchen | 1.11× | FAIL |
+| H3-Image 4K / 6-step | Sol + PostCFG | 1.46–1.50× | FAIL |
+| H3-Image 4K / 6-step | Sparge + PostCFG | 1.39–1.44× | FAIL |
+| H3-Image 4K / 6-step | Kitchen + PostCFG | 1.55× | FAIL |
 
 Detailed parameters, calibration notes, and negative results are kept in local development documents and are not shipped with the node package.
