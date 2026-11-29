@@ -204,9 +204,9 @@ H3 结论：统一 runtime residual 配置无法兼顾速度和质量；strict �
 ### 定版三档预设（nodes.py PostCFGCachePatch，predict_space=denoised order=2）
 | 预设 | 参数 | 耗时 | 提速 | SSIM | PSNR | LPIPS | 定位 |
 |---|---|---:|---:|---:|---:|---:|---|
-| strict_lossless | thr0.12 g0.75 maxc1 wu5 | 57.2s | 1.23× | 0.9950 | 41.7 | 0.0033 | 三线像素无损（比 strict residual-window 84.5s 快 27.3s）|
-| balanced_odd | thr0.25 g0.85 maxc1 wu5 | 51.5s | 1.37× | 0.9883 | 37.1 | 0.0118 | 零连跳奇相位甜点（PSNR/LPIPS 双过）|
-| fast_turbo | thr0.28 g0.80 maxc3 wu3 | 46.6s | 1.51× | 0.9821 | 34.1 | 0.016 | 速度画质双杀 LazyCache |
+| strict_lossless | thr0.12 g0.75 maxc1 wu5 | 57.2s | 1.23× | 0.9950 | 41.7 | 0.0033 | **唯一跨 seed 稳态无损默认档**（3 seed 全过）|
+| balanced_odd | thr0.25 g0.85 maxc1 wu5 | 51.5s | 1.37× | 0.9883 | 37.1 | 0.0118 | seed 敏感（不承诺，123456789 掉 0.022）|
+| fast_turbo | thr0.28 g0.80 maxc3 wu3 | 46.6s | 1.51× | 0.9821 | 34.1 | 0.016 | **感知提速档**（双杀 LazyCache，不承诺像素对齐）|
 
 ### 对标 ComfyUI 原生 LazyCache（reuse0.2 正确位置 UNETLoader→LazyCache→SLG）
 | | 耗时 | SSIM | PSNR | LPIPS |
@@ -233,3 +233,11 @@ fast_turbo 比 LazyCache 快 2.7s，SSIM +0.0751、PSNR +3.2dB、LPIPS 8.25× �
 
 ### 跨模型冒烟（Qwen-Image 2.1，8-step/cfg1，不同 DiT）
 PostCFGCachePatch 挂 UNETLoader→PostCFG→ModelAttentionBackend，PREDICT_NOISE 钩子正常触发：`total_steps=8 x=(1,64,36,64) space=denoised order=2 thr=0.12`，computed 7/8 skipped 1（step5），无模型名/钩子报错 → 零模型名通用性成立。qwen VAEDecode IndexError 为 qwen api 自身 VAE 问题（baseline 同样报），与 PostCFGCache 无关。
+
+### 负结果：strict_lossless + Sage（MOSS node101 真输出，seed 837557963393489）
+| 配置 | 真实运行 | 跳 | SSIM | PSNR | LPIPS |
+|---|---:|---:|---:|---:|---:|
+| strict_lossless 单独 | 57.2s | 8 | 0.9950 | 41.7 | 0.0033 |
+| strict_lossless + Sage(auto) | 57.9s | 7 | 0.9885 | 37.1 | 0.0107 |
+
+**证伪**：Sage 加挂无提速（57.9≈57.2s，轨迹缓存已砍贵步，剩余计算步 Sage int8 省的不抵 patch 开销），且画质反降（0.995→0.9885，Sage int8 注意力误差叠加缓存误差 + gate rate_k 变化少跳 1 步）。此前「Sage 67.1s/0.9896」为 node21（含 FilmV2 颗粒）所测，不可比。Sage 在 H3 视频长序列有效，MOSS 短序列 DiT 上无效（轨迹缓存已吃主要收益）→ 不纳入交付。
