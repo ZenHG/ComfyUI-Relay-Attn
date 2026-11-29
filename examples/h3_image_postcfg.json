@@ -164,9 +164,19 @@
       ],
       "outputs": [
         {
-          "name": "out",
-          "type": "*",
-          "links": []
+          "name": "positive",
+          "type": "CONDITIONING",
+          "links": [
+            5,
+            8
+          ]
+        },
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            12
+          ]
         }
       ],
       "widgets_values": [

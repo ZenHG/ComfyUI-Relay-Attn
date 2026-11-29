@@ -90,7 +90,7 @@ class AnchorCapture:
         if not path.exists():
             return None
         try:
-            return torch.load(path, map_location="cpu")
+            return torch.load(path, map_location="cpu", weights_only=True)
         except Exception:
             return None
 

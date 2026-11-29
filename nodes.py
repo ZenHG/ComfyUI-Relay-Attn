@@ -888,7 +888,7 @@ class PostCFGCachePatch:
         return {
             "required": {
                 "model": ("MODEL",),
-                "preset": (["custom", "strict_lossless", "balanced_odd", "fast_turbo"],),
+                "preset": (["strict_lossless", "balanced_odd", "fast_turbo", "custom"],),
                 "predict_space": (["denoised", "velocity", "residual"],),
                 "order": ("INT", {"default": 2, "min": 0, "max": 2, "step": 1}),
                 "gamma": ("FLOAT", {"default": 0.75, "min": 0.0, "max": 1.0, "step": 0.05}),
@@ -1129,6 +1129,24 @@ class SamplerLCMProgressiveLift:
             },
         )
         return (sampler,)
+
+# Research paths stay importable for local A/B, but are hidden from the normal node menu.
+for _research_node in (
+    SamplerLCMProgressiveLift,
+    ProgressiveLiftSampler,
+    ModelAnchorCapture,
+    LayerSelectivePrecisionPatch,
+    LayerSelectivePrecisionStats,
+    SpatiotemporalReblockReusePatch,
+    SpatiotemporalReblockReuseStats,
+    StaticKVPatch,
+    StaticKVStats,
+    CanonicalBlockSparsePatch,
+    CanonicalBlockSparseStats,
+):
+    _research_node.EXPERIMENTAL = True
+    _research_node.DEV_ONLY = True
+
 
 NODE_CLASS_MAPPINGS = {
     "SamplerLCMProgressiveLift": SamplerLCMProgressiveLift,

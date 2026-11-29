@@ -101,16 +101,6 @@
       ]
     }
   },
-  "21": {
-    "class_type": "SaveImage",
-    "inputs": {
-      "filename_prefix": "moss_fa4_base_ab/sdpa/post",
-      "images": [
-        "19",
-        0
-      ]
-    }
-  },
   "100": {
     "class_type": "ModelAttentionBackend",
     "inputs": {

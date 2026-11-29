@@ -66,14 +66,19 @@ class StepTracker:
             return None
         try:
             sigma = float(torch.as_tensor(current).reshape(-1)[0].item())
-            total_steps = max(int(torch.as_tensor(schedule).numel()) - 1, 1)
+            schedule_values = torch.as_tensor(schedule).reshape(-1)
+            total_steps = max(int(schedule_values.numel()) - 1, 1)
         except Exception:
             return None
-        if self.last_sigma is None or sigma > self.last_sigma:
-            self.step_index = 0
+        if schedule_values.numel() >= 2:
+            step_index = int(torch.argmin((schedule_values.float() - sigma).abs()).item())
+        else:
+            step_index = 0 if self.last_sigma is None else self.step_index
+        if self.last_sigma is None or sigma > self.last_sigma or step_index < self.step_index:
             self.just_reset = True
-        elif sigma != self.last_sigma:
-            self.step_index += 1
+        elif sigma != self.last_sigma and schedule_values.numel() < 2:
+            step_index += 1
+        self.step_index = step_index
         self.last_sigma = sigma
         return self.step_index, total_steps
 

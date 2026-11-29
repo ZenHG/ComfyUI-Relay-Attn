@@ -4,7 +4,7 @@
 [project]
 name = "relay-attn"
 version = "1.0.0"
-description = "Model-agnostic ComfyUI accelerators: DiTFastAttn residual-window attention, PostCFGCache 2nd-order trajectory cache, LayerSelective precision, M2A block-sparse. Zero model names in core/hot path. MIT."
+description = "Model-agnostic ComfyUI accelerators: DiTFastAttn residual-window attention and PostCFGCache 2nd-order trajectory cache, with dev-only research nodes. Zero model names in core/hot path. MIT."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }

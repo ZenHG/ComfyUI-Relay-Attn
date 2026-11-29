@@ -3,12 +3,13 @@
 通用 ComfyUI 协同加速器开发包。核心层零模型名（不按 MOSS/H3/Flux 分支），模型只作验证负载。
 
 ## 快速开始（3 步，任何用户）
-1. **安装**：克隆到 `ComfyUI/custom_nodes/`，重启 ComfyUI。Base SDPA/ToMe 无额外 pip 依赖；Kitchen/Sage/FA4/Sparge/Sol 需要各自可选原生包。
+1. **安装**：克隆到 `ComfyUI/custom_nodes/`，重启 ComfyUI。SDPA/ToMe 只需要宿主提供 torch/comfy/einops；Kitchen/Sage/FA4/Sparge/Sol 需要各自可选原生包。
 2. **加载示例**：`examples/` 里有 UI 工作流（`.json`，直接拖进画布）+ 对应 `.api.json`。
    - `moss_postcfg_strict_lossless` — 生图无损默认（SSIM 0.995）。
    - `moss_postcfg_fast_turbo` — 生图提速（1.5×，不承诺像素对齐）。
    - `moss_ditfastattn_window_sparse` — attention 级稀疏加速。
-3. **跑**：示例默认 30 步 / 1024²，直接 Queue。要换模型/分辨率改 UNETLoader / EmptyFlux2LatentImage 即可。
+   - `h3_image_postcfg` — H3-Image LCM 6-step + Kitchen 示例。
+3. **跑**：MOSS 示例默认 30 步 / 1024²；H3-Image 示例为 LCM 6-step。MOSS 需自备 MOSSImage R4、Qwen3.5 text encoder、Flux2 VAE；H3-Image 需 MiniMax H3 Image 模型/CLIP/VAE 与 Kitchen。模型名不同，采样器也不同，不能跨模型直接比较绝对耗时。
 
 **两条主线一句话**：
 - `PostCFGCachePatch`（轨迹级，生图主力）：合并后二阶缓存跳步 → 无损/提速两档。
@@ -127,10 +128,10 @@
 
 | Backend | Type | Local status | Best-fit regime | Caveat |
 |---|---|---|---|---|
-| SDPA | exact | built-in | baseline / fallback | quality reference |
-| Kitchen INT8 | exact | built-in | high-token image/video | MOSS 1024² no gain; H3-Image 4K 1.30× |
-| Sage v2 | exact | installed | nearly-lossless dense | H3 video 140.2s vs Kitchen 152s; not pixel-lossless |
-| Flash4 | exact plugin | installed/registered `flash4` | quality-first dense | near-lossless, but Kitchen faster on H3; first-use JIT |
+| SDPA | dense | built-in | baseline / fallback | quality reference |
+| Kitchen INT8 | dense | built-in | high-token image/video | MOSS 1024² no gain; warmed H3-Image 4K 1.11× but strict quality FAIL |
+| Sage v2 | dense | installed | nearly-lossless dense | H3 video 140.2s vs Kitchen 152s; not pixel-lossless |
+| Flash4 | dense plugin | installed/registered `flash4` | quality comparison | warmed H3-Image 4K 0.83× and strict quality FAIL; first-use JIT |
 | window_sparse | approximate | installed | symmetric local windows | 4k–16k tokens ~1.00×; can be slower |
 | Sol-Attn | approximate | available | high-token, head_dim=128, bf16, no mask | sparse quality risk; same-seed run drift observed |
 | SpargeAttn | approximate | installed | high-token top-k, head_dim 64/128, no mask | topk trades quality for sparsity |
@@ -138,17 +139,19 @@
 
 `Sage3`, `FlashAttention 2`, and `xformers` are intentionally not exposed in the static UI: they are not registered in the verified local host. Install/register them separately before adding them back.
 
-Recommended routing: low-token image → `PostCFGCache`; high-token image → Kitchen/Sage v2, with Sol/Sparge only for preview or after perceptual validation; unsupported backend → explicit SDPA fallback with counters. Never treat “no error” as proof a backend ran.
+Recommended routing: low-token image → `PostCFGCache`; high-token speed-first → Kitchen/Sage v2, but keep SDPA as the quality reference until the strict gate passes; Sol/Sparge only for preview or after perceptual validation; unsupported backend → explicit SDPA fallback with counters. Never treat “no error” as proof a backend ran.
 
-Measured boundary (H3-Image 4K, 6-step, same process): Sol/Sparge + aggressive PostCFG reached 1.69×/1.72×, but SSIM fell to 0.806/0.775 and PostCFG alone also failed the strict gate. This is a speed-only preview combination, not a recommended quality path.
+Measured boundary (H3-Image 4K, 6-step, `--cache-none` same process): Sol/Sparge + aggressive PostCFG reached 1.46–1.50× / 1.39–1.44×, but SSIM fell to 0.809/0.778. FA4 + PostCFG was 0.93× with SSIM 0.832; Kitchen + PostCFG was fastest at 1.55× but SSIM 0.833. PostCFG alone also failed the strict gate, so none of these combinations is a recommended quality path.
 
 ## 验证
+
+以下是本地维护者命令；`tests/` 与 `tools/` 按当前分发策略不进入公开仓库或节点包。
 
 ```bash
 # L0 单测（需宿主 ComfyUI 在 PYTHONPATH 提供 torch/comfy）
 PYTHONPATH=/path/to/ComfyUI python -m unittest discover -s tests -p "test_*.py"
 python -m ruff check .
-python quality_gate.py REFERENCE.png CANDIDATE.png --track image
+python tools/quality_gate.py REFERENCE.png CANDIDATE.png --track image
 ```
 
 默认质量门：SSIM ≥ 0.99、PSNR ≥ 36 dB、LPIPS ≤ 0.02。三个条件必须同时满足。
@@ -163,4 +166,5 @@ python quality_gate.py REFERENCE.png CANDIDATE.png --track image
 - H3 CO Ref2V：全量/部分 residual cache 均触发 OOM 或 AIMDO；CPU cache 触发 access violation；fp8 cache 仍 OOM。该长序列残差路线已放弃，不再用补偿分支硬救。
 - 当前 H3 长序列只允许无缓存 backend + 严格质量门，不过就 exact。
 - H3-Image 高分辨率：原生直出 8K 不 OOM（1MP 13.3s / 8MP 41.3s / 33MP 120.9s）；ProgressiveLift 像素锚升采样在 H3-Image(16×/4步) 与 MOSS(4D/30步) 双模型证伪（质量崩），不启用；4K-8K 用 4步满分辨率 + Kitchen + VAEDecodeTiled，>8K 交 TiledUpscale。
-- 负结果全账保存在本地开发文档 `docs/VALIDATION.md`（不随用户包分发）：CALC_COND_BATCH / tri-axis / M2A / Reblock reuse / ProgressiveLift / 20步求解器 等。
+- 负结果全账保存在本地开发文档 `VALIDATION.md`（不随用户包分发）：CALC_COND_BATCH / tri-axis / M2A / Reblock reuse / ProgressiveLift / 20步求解器 等。
+- M2A/Reblock/Anchor/StaticKV/ProgressiveLift 等研究节点已设为 `DEV_ONLY + EXPERIMENTAL`，普通节点菜单不显示；M2A/Reblock 另需 `ComfyUI-Spark-H3` 或 `H3_SPARK_CUSTOM_NODE_DIR`。
