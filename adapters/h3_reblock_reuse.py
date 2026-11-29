@@ -22,7 +22,6 @@ from pathlib import Path
 import sys
 from typing import Any, Callable
 
-import torch
 
 try:
     from ..core.contracts import resolve_step_index_cold
@@ -116,7 +115,7 @@ def _install_backend_reblock_hook(backend_mod: Any) -> None:
     mod_id = id(backend_mod)
     if mod_id in _HOOKED_BACKEND_MODULES:
         return
-    original_fn = getattr(backend_mod, "_comfy_reblock_permutations")
+    original_fn = backend_mod._comfy_reblock_permutations
     try:
         already = bool(getattr(original_fn, "_collab_reblock_hooked", False))
     except Exception:
@@ -241,7 +240,7 @@ def _install_backend_reblock_hook(backend_mod: Any) -> None:
 
     hooked_reblock_permutations._collab_reblock_hooked = True
     hooked_reblock_permutations._collab_original = original_fn
-    setattr(backend_mod, "_comfy_reblock_permutations", hooked_reblock_permutations)
+    backend_mod._comfy_reblock_permutations = hooked_reblock_permutations
     _HOOKED_BACKEND_MODULES.add(mod_id)
 
 

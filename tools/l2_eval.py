@@ -24,7 +24,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from run_prompt import GpuSampler, request_json, run_once  # noqa: E402
+from run_prompt import GpuSampler, run_once
 
 BASE = "http://127.0.0.1:8188"
 

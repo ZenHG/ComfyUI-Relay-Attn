@@ -1,5 +1,8 @@
 from __future__ import annotations
-import ast, math, re, unittest
+import ast
+import math
+import re
+import unittest
 from pathlib import Path
 import torch
 

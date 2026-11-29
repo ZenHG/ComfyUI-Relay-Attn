@@ -1,0 +1,43 @@
+# 仅元数据（ComfyUI-Manager / Comfy Registry 读）。不声明 [build-system]：本包是 ComfyUI 自定义节点，不做 pip 打包。
+# 表归属纪律：keywords/classifiers/dependencies 必须在 [project] 段内、排在 [project.urls] 之前。
+# 发布纪律：name = registry node id = 安装 URL，发布后不可改；官方 Best Practices 不要带 "ComfyUI"；license 只认 { file = ... }。
+[project]
+name = "collaborative-attention"
+version = "0.1.0"
+description = "Model-agnostic ComfyUI accelerators: DiTFastAttn residual-window attention, PostCFGCache 2nd-order trajectory cache, LayerSelective precision, M2A block-sparse. Zero model names in core/hot path. MIT."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "ComfyUI-CollaborativeAttention contributors" }]
+keywords = ["comfyui", "attention", "acceleration", "ditfastattn", "residual-cache", "postcfg-cache", "trajectory-cache", "block-sparse", "layer-precision", "text-to-image", "image-generation"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Multimedia :: Image",
+    "Environment :: GPU :: NVIDIA CUDA",
+]
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/Newgolem-gg/ComfyUI-CollaborativeAttention"
+Homepage = "https://github.com/Newgolem-gg/ComfyUI-CollaborativeAttention"
+Issues = "https://github.com/Newgolem-gg/ComfyUI-CollaborativeAttention/issues"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+exclude = ["__pycache__", ".git", "dist", "runs", "tools"]
+
+[tool.ruff.lint]
+select = ["E", "F"]
+ignore = ["E501", "E731"]
+
+# 宿主版本下限用官方字段（宿主 comfy_config/config_parser.py 读 comfy_data["requires-comfyui"]）。
+[tool.comfy]
+requires-comfyui = ">=0.42.0"
+# 发布前必填（registry.comfy.org 注册发布者后获得，全局唯一、发布后不可改）：
+# PublisherId = "your-publisher-id"
+DisplayName = "Collaborative Attention"
+# Icon / Banner 需公网 raw 直链（推到 main 后填）：
+# Icon = "https://raw.githubusercontent.com/Newgolem-gg/ComfyUI-CollaborativeAttention/main/icon.png"
+# Banner = "https://raw.githubusercontent.com/Newgolem-gg/ComfyUI-CollaborativeAttention/main/banner.png"

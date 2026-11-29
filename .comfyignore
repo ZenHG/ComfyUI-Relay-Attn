@@ -1,0 +1,12 @@
+# `comfy node publish` 打包黑名单。默认打包全部 git 跟踪文件，本文件排除开发设施。
+# 绝不能排（运行期必需）：__init__.py / nodes.py / core/ / adapters/ / 根级被 import 的 .py / pyproject.toml / requirements.txt
+/tests/
+/tools/
+/docs/
+/.github/
+/runs/
+/CHANGES.md
+/AGENTS.md
+/.gitignore
+/.gitattributes
+/.comfyignore

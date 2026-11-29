@@ -1,7 +1,7 @@
 from __future__ import annotations
-import types, unittest
+import types
+import unittest
 import torch
-import torch.nn.functional as F
 
 from core.progressive_lift import ProgressiveLiftConfig
 from lcm_progressive_sampler import sample_lcm_progressive

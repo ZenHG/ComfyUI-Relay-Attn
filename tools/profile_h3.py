@@ -25,7 +25,6 @@ import threading
 import time
 import urllib.error
 import urllib.request
-import uuid
 from pathlib import Path
 
 BASE = "http://127.0.0.1:8188"
@@ -155,12 +154,12 @@ def _ws_collector(prompt_id, client_id, durations, order, done_evt, state, timeo
                                 durations[last] = durations.get(last, 0.0) + (now - last_t)
                             state["ws_final"] = mtype
                             break
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             state["ws_error"] = repr(exc)
 
     try:
         asyncio.run(run())
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         state["ws_error"] = repr(exc)
 
 
