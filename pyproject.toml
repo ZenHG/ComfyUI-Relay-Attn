@@ -2,7 +2,7 @@
 # 表归属纪律：keywords/classifiers/dependencies 必须在 [project] 段内、排在 [project.urls] 之前。
 # 发布纪律：name = registry node id = 安装 URL，发布后不可改；官方 Best Practices 不要带 "ComfyUI"；license 只认 { file = ... }。
 [project]
-name = "collaborative-attention"
+name = "relay-attn"
 version = "0.1.0"
 description = "Model-agnostic ComfyUI accelerators: DiTFastAttn residual-window attention, PostCFGCache 2nd-order trajectory cache, LayerSelective precision, M2A block-sparse. Zero model names in core/hot path. MIT."
 readme = "README.md"
