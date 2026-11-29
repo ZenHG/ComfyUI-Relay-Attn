@@ -1,0 +1,44 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install check tools
+        run: python -m pip install ruff comfy-cli
+      - name: Ruff
+        run: python -m ruff check .
+      - name: Compile runtime Python
+        run: python -m compileall -q __init__.py nodes.py core lib adapters
+      - name: Validate examples
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          for path in sorted(Path("examples").glob("*.api.json")):
+              graph = json.loads(path.read_text(encoding="utf-8"))
+              for node_id, node in graph.items():
+                  for value in node.get("inputs", {}).values():
+                      if isinstance(value, list) and len(value) == 2 and isinstance(value[0], str):
+                          assert value[0] in graph, f"{path}: {node_id} -> missing {value[0]}"
+
+          for path in sorted(Path("examples").glob("*.json")):
+              if path.name.endswith(".api.json"):
+                  continue
+              graph = json.loads(path.read_text(encoding="utf-8"))
+              nodes = {node["id"] for node in graph["nodes"]}
+              for link in graph.get("links", []):
+                  assert link[1] in nodes and link[3] in nodes, f"{path}: dangling {link[0]}"
+          print("examples=PASS")
+          PY
+      - name: Registry metadata
+        run: python -m comfy_cli node validate

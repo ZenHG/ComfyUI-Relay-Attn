@@ -19,7 +19,6 @@ nul
 tests/
 tools/
 docs/
-.github/
 AGENTS.md
 CONTRIBUTING.md
 CHANGES.md
