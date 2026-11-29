@@ -26,6 +26,10 @@ try:
     from .layer_precision_patcher import install_layer_precision_patch, LAYER_PRECISION_RUNTIME_KEY
     from .adapters import reblock_reuse_adapter_names, build_reblock_reuse_patcher
     from .core.reblock_schedule import SpatiotemporalReusePolicy, parse_step_or_layer_set
+    from .core.hicache_branch import HiCacheBranchPolicy
+    from .hicache_branch_patcher import HiCacheBranchPatcher, HICACHE_BRANCH_RUNTIME_KEY
+    from .core.post_cfg_cache import PostCFGCachePolicy
+    from .post_cfg_cache_patcher import PostCFGCachePatcher, POST_CFG_CACHE_RUNTIME_KEY
 except ImportError:  # standalone source-tree tests
     from adapters import RUNTIME_KEY as STATIC_KV_RUNTIME_KEY
     from adapters import adapter_names, get_model_adapter
@@ -45,6 +49,10 @@ except ImportError:  # standalone source-tree tests
     from layer_precision_patcher import install_layer_precision_patch, LAYER_PRECISION_RUNTIME_KEY
     from adapters import reblock_reuse_adapter_names, build_reblock_reuse_patcher
     from core.reblock_schedule import SpatiotemporalReusePolicy, parse_step_or_layer_set
+    from core.hicache_branch import HiCacheBranchPolicy
+    from hicache_branch_patcher import HiCacheBranchPatcher, HICACHE_BRANCH_RUNTIME_KEY
+    from core.post_cfg_cache import PostCFGCachePolicy
+    from post_cfg_cache_patcher import PostCFGCachePatcher, POST_CFG_CACHE_RUNTIME_KEY
 
 RUNTIME_KEY = "collaborative_attention_runtime"
 PROFILE_RUNTIME_KEY = "collaborative_attention_profile"
@@ -871,7 +879,250 @@ class SpatiotemporalReblockReuseStats:
         return values
 
 
+class HiCacheBranchPatch:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "model": ("MODEL",),
+                "preset": (["rescue_strict", "balanced_2x", "turbo_2.5x", "custom"],),
+                "reuse_threshold": ("FLOAT", {"default": 0.16, "min": 0.0, "max": 1.0, "step": 0.01}),
+                "primary_basis": (["damped_newton", "hermite", "zero_order"],),
+                "predict_space": (["denoised", "residual"],),
+                "hermite_gamma": ("FLOAT", {"default": 0.65, "min": 0.0, "max": 1.0, "step": 0.05}),
+                "max_consecutive_skips": ("INT", {"default": 2, "min": 0, "max": 6, "step": 1}),
+                "uncond_every_k_primary": ("INT", {"default": 2, "min": 1, "max": 6, "step": 1}),
+                "aux_every_k_primary": ("INT", {"default": 2, "min": 1, "max": 6, "step": 1}),
+                "secondary_cutoff_percent": ("FLOAT", {"default": 0.80, "min": 0.40, "max": 1.0, "step": 0.05}),
+                "secondary_tail_decay": ("FLOAT", {"default": 0.90, "min": 0.60, "max": 1.0, "step": 0.05}),
+                "warmup_steps": ("INT", {"default": 4, "min": 1, "max": 12, "step": 1}),
+                "tail_exact_steps": ("INT", {"default": 3, "min": 0, "max": 10, "step": 1}),
+            }
+        }
+
+    RETURN_TYPES = ("MODEL",)
+    FUNCTION = "patch"
+    CATEGORY = "model_patches/acceleration"
+    DESCRIPTION = (
+        "WrappersMP-native Scaled-Hermite adaptive trajectory cache with multi-branch "
+        "CFG and auxiliary guidance decoupling (zero model-specific logic, <10 MB VRAM)."
+    )
+
+    def patch(
+        self,
+        model,
+        preset,
+        reuse_threshold,
+        primary_basis,
+        predict_space,
+        hermite_gamma,
+        max_consecutive_skips,
+        uncond_every_k_primary,
+        aux_every_k_primary,
+        secondary_cutoff_percent,
+        secondary_tail_decay,
+        warmup_steps,
+        tail_exact_steps,
+    ):
+        presets = {
+            "rescue_strict": dict(
+                reuse_threshold=0.10,
+                primary_basis="damped_newton",
+                hermite_gamma=0.65,
+                max_consecutive_skips=1,
+                uncond_every_k_primary=2,
+                aux_every_k_primary=2,
+                secondary_cutoff_percent=0.85,
+                secondary_tail_decay=0.92,
+                warmup_steps=4,
+                tail_exact_steps=3,
+            ),
+            "balanced_2x": dict(
+                reuse_threshold=0.16,
+                primary_basis="damped_newton",
+                hermite_gamma=0.65,
+                max_consecutive_skips=2,
+                uncond_every_k_primary=2,
+                aux_every_k_primary=2,
+                secondary_cutoff_percent=0.80,
+                secondary_tail_decay=0.90,
+                warmup_steps=4,
+                tail_exact_steps=3,
+            ),
+            "turbo_2.5x": dict(
+                reuse_threshold=0.22,
+                primary_basis="hermite",
+                hermite_gamma=0.60,
+                max_consecutive_skips=3,
+                uncond_every_k_primary=3,
+                aux_every_k_primary=3,
+                secondary_cutoff_percent=0.73,
+                secondary_tail_decay=0.85,
+                warmup_steps=3,
+                tail_exact_steps=2,
+            ),
+        }
+        ov = presets.get(preset, {})
+        policy = HiCacheBranchPolicy(
+            reuse_threshold=float(ov.get("reuse_threshold", reuse_threshold)),
+            primary_basis=str(ov.get("primary_basis", primary_basis)),
+            predict_space=str(ov.get("predict_space", predict_space)),
+            hermite_gamma=float(ov.get("hermite_gamma", hermite_gamma)),
+            max_consecutive_skips=int(ov.get("max_consecutive_skips", max_consecutive_skips)),
+            uncond_every_k_primary=int(ov.get("uncond_every_k_primary", uncond_every_k_primary)),
+            aux_every_k_primary=int(ov.get("aux_every_k_primary", aux_every_k_primary)),
+            secondary_cutoff_percent=float(ov.get("secondary_cutoff_percent", secondary_cutoff_percent)),
+            secondary_tail_decay=float(ov.get("secondary_tail_decay", secondary_tail_decay)),
+            warmup_steps=int(ov.get("warmup_steps", warmup_steps)),
+            tail_exact_steps=int(ov.get("tail_exact_steps", tail_exact_steps)),
+        )
+        return (HiCacheBranchPatcher(policy).patch(model),)
+
+class HiCacheBranchStats:
+    OUTPUT_NODE = True
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {"model": ("MODEL",), "reset": ("BOOLEAN", {"default": False})},
+            "optional": {"after_sampling": ("LATENT",)},
+        }
+
+    RETURN_TYPES = ("INT", "INT", "INT", "INT", "FLOAT", "STRING")
+    FUNCTION = "read"
+    CATEGORY = "model_patches/acceleration"
+
+    def read(self, model, reset, after_sampling=None):
+        st = model.model_options.get(HICACHE_BRANCH_RUNTIME_KEY)
+        if st is None:
+            return (0, 0, 0, 0, 1.0, "no_runtime")
+        summary = (
+            f"steps={st.steps_seen} prim={st.primary_computed}/{st.primary_computed + st.primary_skipped} "
+            f"uncond={st.uncond_computed}/{st.uncond_computed + st.uncond_skipped} "
+            f"aux={st.aux_computed}/{st.aux_computed + st.aux_skipped} "
+            f"pass_thru={st.passthrough_calls} theo_dit_x={st.theoretical_dit_speedup:.2f}x "
+            f"last={st.last_action}"
+        )
+        vals = (
+            st.computed_unit_passes,
+            st.total_unit_passes,
+            st.aux_skipped,
+            st.passthrough_calls,
+            st.theoretical_dit_speedup,
+            summary,
+        )
+        if reset:
+            st.reset()
+        return vals
+
+class PostCFGCachePatch:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "model": ("MODEL",),
+                "preset": (["custom", "strict_2nd_order", "fast_2nd_order", "parity_res0"],),
+                "predict_space": (["denoised", "velocity", "residual"],),
+                "order": ("INT", {"default": 2, "min": 0, "max": 2, "step": 1}),
+                "gamma": ("FLOAT", {"default": 0.75, "min": 0.0, "max": 1.0, "step": 0.05}),
+                "reuse_threshold": ("FLOAT", {"default": 0.20, "min": 0.0, "max": 1.0, "step": 0.01}),
+                "start_percent": ("FLOAT", {"default": 0.15, "min": 0.0, "max": 0.9, "step": 0.05}),
+                "end_percent": ("FLOAT", {"default": 0.95, "min": 0.1, "max": 1.0, "step": 0.05}),
+                "warmup_steps": ("INT", {"default": 4, "min": 0, "max": 12, "step": 1}),
+                "tail_exact_steps": ("INT", {"default": 2, "min": 0, "max": 10, "step": 1}),
+                "max_consecutive_skips": ("INT", {"default": 2, "min": 0, "max": 6, "step": 1}),
+                "max_rel_delta": ("FLOAT", {"default": 0.25, "min": 0.0, "max": 1.0, "step": 0.05}),
+            }
+        }
+
+    RETURN_TYPES = ("MODEL",)
+    FUNCTION = "patch"
+    CATEGORY = "model_patches/acceleration"
+    DESCRIPTION = (
+        "WrappersMP PREDICT_NOISE post-guidance 2nd-order damped Newton cache "
+        "(zero CFG error amplification, <4 MB VRAM, model-agnostic)."
+    )
+
+    def patch(
+        self,
+        model,
+        preset,
+        predict_space,
+        order,
+        gamma,
+        reuse_threshold,
+        start_percent,
+        end_percent,
+        warmup_steps,
+        tail_exact_steps,
+        max_consecutive_skips,
+        max_rel_delta,
+    ):
+        presets = {
+            "strict_2nd_order": dict(
+                predict_space="denoised", order=2, gamma=0.75, reuse_threshold=0.20,
+                start_percent=0.15, end_percent=0.95, warmup_steps=4, tail_exact_steps=2,
+                max_consecutive_skips=2,
+            ),
+            "fast_2nd_order": dict(
+                predict_space="denoised", order=2, gamma=0.80, reuse_threshold=0.28,
+                start_percent=0.15, end_percent=0.95, warmup_steps=3, tail_exact_steps=2,
+                max_consecutive_skips=3,
+            ),
+            "parity_res0": dict(
+                predict_space="residual", order=0, gamma=0.0, reuse_threshold=0.20,
+                start_percent=0.15, end_percent=0.95, warmup_steps=4, tail_exact_steps=2,
+                max_consecutive_skips=2,
+            ),
+        }
+        ov = presets.get(preset, {})
+        policy = PostCFGCachePolicy(
+            predict_space=str(ov.get("predict_space", predict_space)),
+            order=int(ov.get("order", order)),
+            gamma=float(ov.get("gamma", gamma)),
+            reuse_threshold=float(ov.get("reuse_threshold", reuse_threshold)),
+            start_percent=float(ov.get("start_percent", start_percent)),
+            end_percent=float(ov.get("end_percent", end_percent)),
+            warmup_steps=int(ov.get("warmup_steps", warmup_steps)),
+            tail_exact_steps=int(ov.get("tail_exact_steps", tail_exact_steps)),
+            max_consecutive_skips=int(ov.get("max_consecutive_skips", max_consecutive_skips)),
+            max_rel_delta=float(max_rel_delta),
+        )
+        return (PostCFGCachePatcher(policy).patch(model),)
+
+class PostCFGCacheStats:
+    OUTPUT_NODE = True
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {"model": ("MODEL",), "reset": ("BOOLEAN", {"default": False})},
+            "optional": {"after_sampling": ("LATENT",)},
+        }
+
+    RETURN_TYPES = ("INT", "INT", "INT", "FLOAT", "STRING")
+    FUNCTION = "read"
+    CATEGORY = "model_patches/acceleration"
+
+    def read(self, model, reset, after_sampling=None):
+        st = model.model_options.get(POST_CFG_CACHE_RUNTIME_KEY)
+        if st is None:
+            return (0, 0, 0, 1.0, "no_runtime")
+        summary = (
+            f"computed={st.steps_computed}/{st.steps_seen} skipped={st.steps_skipped} "
+            f"pass_thru={st.passthrough_calls} theo_dit_x={st.theoretical_dit_speedup:.2f}x "
+            f"skipped_steps={list(st.skipped_step_indices)}"
+        )
+        vals = (st.steps_computed, st.steps_seen, st.steps_skipped, st.theoretical_dit_speedup, summary)
+        if reset:
+            st.reset()
+        return vals
+
 NODE_CLASS_MAPPINGS = {
+    "PostCFGCachePatch": PostCFGCachePatch,
+    "PostCFGCacheStats": PostCFGCacheStats,
+    "HiCacheBranchPatch": HiCacheBranchPatch,
+    "HiCacheBranchStats": HiCacheBranchStats,
     "DiTFastAttnPatch": DiTFastAttnPatch,
     "ContextWindowPatch": ContextWindowPatch,
     "ContextWindowStats": ContextWindowStats,
@@ -888,6 +1139,10 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "PostCFGCachePatch": "Post-CFG 2nd-Order Cache (MOSS target)",
+    "PostCFGCacheStats": "Post-CFG Cache Stats",
+    "HiCacheBranchPatch": "HiCache Branch Patch (MOSS target)",
+    "HiCacheBranchStats": "HiCache Branch Stats",
     "DiTFastAttnPatch": "Collaborative Attention · Residual Cache",
     "ContextWindowPatch": "Collaborative Context Windows",
     "ContextWindowStats": "Collaborative Context Window Stats",
