@@ -282,3 +282,8 @@ PostCFGCachePatch 挂 UNETLoader→PostCFG→ModelAttentionBackend，PREDICT_NOI
 - 真实运行 53.1s（elapsed 54.5，含排队）；SSIM 0.66 / PSNR 11.9 / LPIPS 0.448 / relL2 0.395 —— 全崩。
 - 日志：`[ProgressiveLift] plan shape=(1,128,64,64) low_hw=(32,32)->target(64,64) steps=20+10=30 sigma_k=0.7173`。
 - 结论：0.5× lowres Stage1（512²）损失不可逆，剩余 10 高分步 + 像素锚 rho0.35 救不回；53.1s 未破 30s 且反慢于 PostCFG fast_turbo(46.6s)。ProgressiveLift 在 H3-Image(16×/4步) 与 MOSS(4D/8×/30步) 双模型证伪，主线仍 = MOSS PostCFGCache（strict_lossless 0.995 / fast_turbo 1.51×）。
+
+### MOSS 枪1 负结果：20步高阶求解器（2026-11-29，同进程 ref=30步 Euler 75.2s）
+- res_multistep+sgm_uniform 20步：真实 59.3s（1.27×），SSIM 0.859 / PSNR 22.9 / LPIPS 0.199 —— 颗粒感太强，目检劣化。
+- dpmpp_2m+sgm_uniform 20步：真实 57.9s（1.30×）。
+- 结论：20步 vs 30步像素差大且颗粒明显，步数减到 20 不可用；枪1 证伪 → 按止损门不跑枪2/3、不写 v1.3（Limited-Interval CFG × Cache 联动）。主线仍 = PostCFGCache（strict_lossless 0.995 / fast_turbo 1.51×）。
