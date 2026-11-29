@@ -294,3 +294,12 @@ PostCFGCachePatch 挂 UNETLoader→PostCFG→ModelAttentionBackend，PREDICT_NOI
 
 - **MOSS ProgressiveLift（4D 8× VAE / 30-step，20 低 512² + 10 高 1024²，rho=0.35）**：`53.1s`（反慢于 `PostCFGCache fast_turbo 46.6s`），`SSIM 0.66 / LPIPS 0.448 / PSNR 11.9` → **FAIL**。与 H3-Image 同源证伪：0.5× Stage 1 高频损失不可逆，且 12 GB 换层场景下低分步无法省掉权重搬运，像素锚回环吃平算力收益。
 - **MOSS 高阶求解器减步（20-step `res_multistep` / `dpmpp_2m`）**：成图颗粒感过重（`SSIM 0.859`）→ **FAIL**。按止损门取消 Limited-Interval CFG × Cache（v1.3）联动研发，保持 30-step 原生求解器 + `PostCFGCache` 主线。
+
+### ModelAttentionBackend 两选项对比（MOSS 30-step/1024²，同 seed，真实运行，2026-11-30）
+| 后端 | 真实 | SSIM | PSNR | LPIPS | relL2 |
+|---|---:|---:|---:|---:|---:|
+| pytorch attention (SDPA) | 70.4s | 1.0 | — | 0 | 0（ref）|
+| comfy kitchen attention (int8) | 70.6s | 0.9789 | 34.0 | 0.018 | 0.031 |
+
+- kitchen 在 MOSS 1024² 无提速（70.6≈70.4，4096 token attention 非瓶颈，DiT 线性层主导），且 int8 量化误差致画质降（SSIM 0.979<0.99）。
+- 结论：MOSS 1024² 用 pytorch attention（SDPA）最优；kitchen 适合高 token（H3-Image 2K-4K/视频）attention 占比高时。
