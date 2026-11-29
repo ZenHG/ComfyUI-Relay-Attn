@@ -42,3 +42,20 @@ def build_block_sparse_patcher(name: str, policy, *, producer_chunk: int = 16384
     if cls is None:
         raise ValueError(f"Unknown block-sparse adapter: {name!r}")
     return cls(policy, producer_chunk=producer_chunk)
+
+from .h3_reblock_reuse import H3ReblockReusePatcher, REBLOCK_REUSE_RUNTIME_KEY
+
+_REBLOCK_REUSE_ADAPTERS = {
+    "h3_landmark_tree_reuse": H3ReblockReusePatcher,
+}
+
+
+def reblock_reuse_adapter_names() -> tuple[str, ...]:
+    return tuple(sorted(_REBLOCK_REUSE_ADAPTERS))
+
+
+def build_reblock_reuse_patcher(name: str, policy):
+    cls = _REBLOCK_REUSE_ADAPTERS.get(name)
+    if cls is None:
+        raise ValueError(f"Unknown reblock-reuse adapter: {name!r}")
+    return cls(policy)

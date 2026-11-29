@@ -179,3 +179,18 @@ H3 结论：统一 runtime residual 配置无法兼顾速度和质量；strict �
 - `h3_calibration_tracer_plan.quality.json`
 - `h3_calibration_full_plan.quality.json`
 - `h3_calibration_full_plan_noclone.quality.json`
+
+---
+
+## M4A-1 与 Reblock 复用 负结果台账（2026-11-29 实测）
+
+| 实验 | 配置 | 耗时 | 提速 | 轨B | 结论 |
+|---|---|---|---:|---|---|
+| warmup1（基准） | Step0 SDPA + Steps1..7 Reblock | 237s | 1.97× | 全过 | 主线基准 |
+| M4A-1 | warmup1 + Step0 分层混合精度(top10 SDPA+40 Kitchen) | 235.2s | 1.83× | — | **无净提速**（step0=6.8s 非 41s，分层省 ~3s 噪声级）|
+| Reblock reuse cpu_pinned | reuse_layers=2, cross off, cpu_pinned | 267s | — | — | **净慢 30s**（pack/unpack PCIe 搬运 > 建树节省）|
+| Reblock reuse gpu_compact | reuse_layers=2, cross off, gpu_compact | 262s | — | — | **净慢 25s**（uint16 pack/scatter 开销 > 建树节省）|
+
+**根因**：Reblock 建树（reblock_permutation_build_total）单步占比小（~12.5s/步），真正耗时是 `sparse_attention`（实际注意力）+ `output_unpack`——复用排列省不到它们；reuse 的 pack/unpack 开销 > 建树节省。
+**止损**：Reblock 复用路线终止（build×7<15s 判据）。reuse 节点默认 `cross_step_mode="off"`、`storage_mode="gpu_compact"`，为独立节点，不接入主线 warmup1 工作流 → **不干扰主线**。
+**回退**：主线 = warmup1（1.97×，轨B四维全过）；真提速转 M4A-2（NVFP4 瘦身攻 57.7s prefetch+linear）。

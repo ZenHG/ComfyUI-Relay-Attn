@@ -24,6 +24,8 @@ try:
     from .runtime import AttentionRuntime, StepTracker
     from .core.layer_precision import LayerPrecisionPolicy, parse_index_set
     from .layer_precision_patcher import install_layer_precision_patch, LAYER_PRECISION_RUNTIME_KEY
+    from .adapters import reblock_reuse_adapter_names, build_reblock_reuse_patcher
+    from .core.reblock_schedule import SpatiotemporalReusePolicy, parse_step_or_layer_set
 except ImportError:  # standalone source-tree tests
     from adapters import RUNTIME_KEY as STATIC_KV_RUNTIME_KEY
     from adapters import adapter_names, get_model_adapter
@@ -41,6 +43,8 @@ except ImportError:  # standalone source-tree tests
     from runtime import AttentionRuntime, StepTracker
     from core.layer_precision import LayerPrecisionPolicy, parse_index_set
     from layer_precision_patcher import install_layer_precision_patch, LAYER_PRECISION_RUNTIME_KEY
+    from adapters import reblock_reuse_adapter_names, build_reblock_reuse_patcher
+    from core.reblock_schedule import SpatiotemporalReusePolicy, parse_step_or_layer_set
 
 RUNTIME_KEY = "collaborative_attention_runtime"
 PROFILE_RUNTIME_KEY = "collaborative_attention_profile"
@@ -804,6 +808,69 @@ class LayerSelectivePrecisionStats:
         return values
 
 
+class SpatiotemporalReblockReusePatch:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "model": ("MODEL",),
+                "adapter": (list(reblock_reuse_adapter_names()),),
+                "reuse_layers": ("INT", {"default": 2, "min": 1, "max": 8, "step": 1}),
+                "reuse_start_layer": ("INT", {"default": 0, "min": 0, "max": 50, "step": 1}),
+                "cross_step_mode": (["off", "fixed", "adaptive_coherence"],),
+                "reuse_steps": ("STRING", {"default": "2,4,6"}),
+                "always_refresh_steps": ("STRING", {"default": "1,7"}),
+                "coherence_drop_tol": ("FLOAT", {"default": 0.05, "min": 0.0, "max": 1.0, "step": 0.01}),
+                "storage_mode": (["gpu_compact", "gpu_direct", "cpu_pinned"],),
+            }
+        }
+
+    RETURN_TYPES = ("MODEL",)
+    FUNCTION = "patch"
+    CATEGORY = "model_patches/attention"
+    DESCRIPTION = "Model-agnostic spatiotemporal Landmark-Tree permutation reuse (0-VRAM) over Spark-H3."
+
+    def patch(self, model, adapter, reuse_layers, reuse_start_layer, cross_step_mode,
+              reuse_steps, always_refresh_steps, coherence_drop_tol, storage_mode):
+        policy = SpatiotemporalReusePolicy(
+            reuse_layers=int(reuse_layers),
+            reuse_start_layer=int(reuse_start_layer),
+            cross_step_mode=str(cross_step_mode),
+            reuse_steps=parse_step_or_layer_set(reuse_steps),
+            always_refresh_steps=parse_step_or_layer_set(always_refresh_steps),
+            coherence_drop_tol=float(coherence_drop_tol),
+            storage_mode=str(storage_mode),
+        )
+        patcher = build_reblock_reuse_patcher(str(adapter), policy)
+        return (patcher.patch(model),)
+
+
+class SpatiotemporalReblockReuseStats:
+    OUTPUT_NODE = True
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {"model": ("MODEL",), "reset": ("BOOLEAN", {"default": False})},
+            "optional": {"after_sampling": ("LATENT",)},
+        }
+
+    RETURN_TYPES = ("INT", "INT", "INT", "INT", "INT", "STRING")
+    FUNCTION = "read"
+    CATEGORY = "model_patches/attention"
+
+    def read(self, model, reset, after_sampling=None):
+        st = model.model_options.get("spatiotemporal_reblock_reuse_runtime")
+        if st is None:
+            return (0, 0, 0, 0, 0, "no_runtime")
+        summary = (f"calls={st.total_calls} builds={st.builds} layer_reuse={st.layer_reuses} "
+                   f"step_reuse={st.step_reuses} hit={st.hit_rate:.3f} action={st.last_action}")
+        values = (st.total_calls, st.builds, st.layer_reuses, st.step_reuses, st.cache_entries, summary)
+        if reset:
+            st.reset()
+        return values
+
+
 NODE_CLASS_MAPPINGS = {
     "DiTFastAttnPatch": DiTFastAttnPatch,
     "ContextWindowPatch": ContextWindowPatch,
@@ -812,6 +879,8 @@ NODE_CLASS_MAPPINGS = {
     "ModelAnchorCapture": ModelAnchorCapture,
     "LayerSelectivePrecisionPatch": LayerSelectivePrecisionPatch,
     "LayerSelectivePrecisionStats": LayerSelectivePrecisionStats,
+    "SpatiotemporalReblockReusePatch": SpatiotemporalReblockReusePatch,
+    "SpatiotemporalReblockReuseStats": SpatiotemporalReblockReuseStats,
     "StaticKVPatch": StaticKVPatch,
     "CanonicalBlockSparsePatch": CanonicalBlockSparsePatch,
     "CanonicalBlockSparseStats": CanonicalBlockSparseStats,
@@ -826,6 +895,8 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "ModelAnchorCapture": "Collaborative Anchor Capture (L2)",
     "LayerSelectivePrecisionPatch": "Collaborative Layer-Selective Precision (M4A-1)",
     "LayerSelectivePrecisionStats": "Collaborative Layer-Selective Precision Stats",
+    "SpatiotemporalReblockReusePatch": "Collaborative Spatiotemporal Reblock Reuse (M4A-2)",
+    "SpatiotemporalReblockReuseStats": "Collaborative Spatiotemporal Reblock Reuse Stats",
     "StaticKVPatch": "Collaborative Static K/V · Instrument",
     "CanonicalBlockSparsePatch": "Collaborative Canonical Block-Sparse (M2A)",
     "CanonicalBlockSparseStats": "Collaborative Canonical Block-Sparse Stats",
