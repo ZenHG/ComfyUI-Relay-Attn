@@ -2,6 +2,22 @@
 
 通用 ComfyUI 协同加速器开发包。核心层零模型名（不按 MOSS/H3/Flux 分支），模型只作验证负载。
 
+## 快速开始（3 步，任何用户）
+1. **安装**：克隆到 `ComfyUI/custom_nodes/`，重启 ComfyUI。零额外 pip 依赖（torch/comfy 由宿主提供）。
+2. **加载示例**：`examples/` 里有 UI 工作流（`.json`，直接拖进画布）+ 对应 `.api.json`。
+   - `moss_postcfg_strict_lossless` — 生图无损默认（SSIM 0.995）。
+   - `moss_postcfg_fast_turbo` — 生图提速（1.5×，不承诺像素对齐）。
+   - `moss_ditfastattn_window_sparse` — attention 级稀疏加速。
+3. **跑**：示例默认 30 步 / 1024²，直接 Queue。要换模型/分辨率改 UNETLoader / EmptyFlux2LatentImage 即可。
+
+**两条主线一句话**：
+- `PostCFGCachePatch`（轨迹级，生图主力）：合并后二阶缓存跳步 → 无损/提速两档。
+- `DiTFastAttnPatch`（注意力级）：残差窗口 + 稀疏/量化 backend → H3 Video 1.97×。
+
+**质量门**：SSIM ≥ 0.99 / PSNR ≥ 36 / LPIPS ≤ 0.02（三条同时满足）。用 `quality_gate.py` 跑同 seed A/B。
+
+> 进阶用户（节点参数 / backend / 校准 / 负结果）看下面各章；改代码的 agent 读 `AGENTS.md` + `CONTRIBUTING.md`。
+
 ## 主线（两条正交加速轴）
 1. **轨迹级 · `PostCFGCachePatch`**（生图主力）：挂 `WrappersMP.PREDICT_NOISE`（CFG/SLG 合并后）二阶阻尼牛顿外推 + 锚点门控跳步。MOSSImage R4 实测 `strict_lossless` 0.995 无损 / `fast_turbo` 1.51× 双杀原生 LazyCache。
 2. **注意力级 · `DiTFastAttnPatch`**：exact/approximate backend + 残差窗口调度（full → residual-window → output-share，首末步 full）。H3 Video warmup1（Step0 SDPA + Steps1..7 Reblock）1.97× 四维全过。
