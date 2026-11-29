@@ -57,10 +57,7 @@
   "8": {
     "class_type": "KSampler",
     "inputs": {
-      "seed": [
-        "25",
-        0
-      ],
+      "seed": 837557963393489,
       "steps": 30,
       "cfg": 3.0,
       "sampler_name": "euler",
@@ -112,12 +109,6 @@
         "19",
         0
       ]
-    }
-  },
-  "25": {
-    "class_type": "SeedNode",
-    "inputs": {
-      "seed": 837557963393489
     }
   },
   "100": {

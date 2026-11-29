@@ -57,10 +57,7 @@
   "8": {
     "class_type": "KSampler",
     "inputs": {
-      "seed": [
-        "25",
-        0
-      ],
+      "seed": 837557963393489,
       "steps": 30,
       "cfg": 3.0,
       "sampler_name": "euler",
@@ -104,10 +101,14 @@
       ]
     }
   },
-  "25": {
-    "class_type": "SeedNode",
+  "21": {
+    "class_type": "SaveImage",
     "inputs": {
-      "seed": 837557963393489
+      "filename_prefix": "moss_fa4_base_ab/sdpa/post",
+      "images": [
+        "19",
+        0
+      ]
     }
   },
   "100": {

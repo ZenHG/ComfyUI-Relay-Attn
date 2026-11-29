@@ -6,8 +6,8 @@
 - 重启命令:
   `I:\python\python.exe -s I:\ComfyUI\main.py --listen 127.0.0.1 --port 8188 --reserve-vram 1 --disable-smart-memory --fast`
 - 跑 L0: `$env:PYTHONPATH="I:\ComfyUI"; I:\python\python.exe -m unittest discover -s tests -p "test_*.py"`（当前 120 绿, 2 skip）
-- 提交 prompt: `I:\python\python.exe run_prompt.py <api.json> <out.json> [--aba <baseline.json>] [--manifest]`
-- 质量门: `I:\python\python.exe quality_gate.py <ref> <cand> --track image|audio`
+- 提交 prompt: `I:\python\python.exe tools/run_prompt.py <api.json> <out.json> [--aba <baseline.json>] [--manifest]`
+- 质量门: `I:\python\python.exe tools/quality_gate.py <ref> <cand> --track image|audio`
 - L2: `I:\python\python.exe tools/l2_eval.py capture|compare ...`
 - 剖检: `I:\python\python.exe tools/profile_h3.py <api> --backend sdpa --out ...`
 

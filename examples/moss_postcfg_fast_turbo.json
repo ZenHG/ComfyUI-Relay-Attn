@@ -108,8 +108,8 @@
       ]
     },
     {
-      "id": 25,
-      "type": "SeedNode",
+      "id": 6,
+      "type": "CLIPLoader",
       "pos": [
         0,
         280
@@ -130,12 +130,14 @@
         }
       ],
       "widgets_values": [
-        837557963393489
+        "qwen3.5_9b_int8_convrot.safetensors",
+        "moss_image",
+        "default"
       ]
     },
     {
-      "id": 6,
-      "type": "CLIPLoader",
+      "id": 3,
+      "type": "CLIPTextEncode",
       "pos": [
         340,
         280
@@ -146,34 +148,6 @@
       ],
       "flags": {},
       "order": 5,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "name": "out",
-          "type": "*",
-          "links": []
-        }
-      ],
-      "widgets_values": [
-        "qwen3.5_9b_int8_convrot.safetensors",
-        "moss_image",
-        "default"
-      ]
-    },
-    {
-      "id": 3,
-      "type": "CLIPTextEncode",
-      "pos": [
-        680,
-        280
-      ],
-      "size": [
-        320,
-        220
-      ],
-      "flags": {},
-      "order": 6,
       "mode": 0,
       "inputs": [
         {
@@ -197,7 +171,7 @@
       "id": 5,
       "type": "CLIPTextEncode",
       "pos": [
-        1020,
+        680,
         280
       ],
       "size": [
@@ -205,7 +179,7 @@
         220
       ],
       "flags": {},
-      "order": 7,
+      "order": 6,
       "mode": 0,
       "inputs": [
         {
@@ -226,18 +200,18 @@
       ]
     },
     {
-      "id": 1008,
+      "id": 1007,
       "type": "PostCFGCachePatch",
       "pos": [
-        0,
-        560
+        1020,
+        280
       ],
       "size": [
         320,
         220
       ],
       "flags": {},
-      "order": 8,
+      "order": 7,
       "mode": 0,
       "inputs": [
         {
@@ -271,7 +245,7 @@
       "id": 7,
       "type": "SkipLayerGuidanceDiTSimple",
       "pos": [
-        340,
+        0,
         560
       ],
       "size": [
@@ -279,7 +253,7 @@
         220
       ],
       "flags": {},
-      "order": 9,
+      "order": 8,
       "mode": 0,
       "inputs": [
         {
@@ -306,7 +280,7 @@
       "id": 100,
       "type": "ModelAttentionBackend",
       "pos": [
-        680,
+        340,
         560
       ],
       "size": [
@@ -314,7 +288,7 @@
         220
       ],
       "flags": {},
-      "order": 10,
+      "order": 9,
       "mode": 0,
       "inputs": [
         {
@@ -338,6 +312,58 @@
       "id": 8,
       "type": "KSampler",
       "pos": [
+        680,
+        560
+      ],
+      "size": [
+        320,
+        220
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "*",
+          "link": 6
+        },
+        {
+          "name": "positive",
+          "type": "*",
+          "link": 7
+        },
+        {
+          "name": "negative",
+          "type": "*",
+          "link": 8
+        },
+        {
+          "name": "latent_image",
+          "type": "*",
+          "link": 9
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "type": "*",
+          "links": []
+        }
+      ],
+      "widgets_values": [
+        837557963393489,
+        30,
+        3.0,
+        "euler",
+        "sgm_uniform",
+        1.0
+      ]
+    },
+    {
+      "id": 11,
+      "type": "VAEDecode",
+      "pos": [
         1020,
         560
       ],
@@ -350,70 +376,14 @@
       "mode": 0,
       "inputs": [
         {
-          "name": "seed",
-          "type": "*",
-          "link": 6
-        },
-        {
-          "name": "model",
-          "type": "*",
-          "link": 7
-        },
-        {
-          "name": "positive",
-          "type": "*",
-          "link": 8
-        },
-        {
-          "name": "negative",
-          "type": "*",
-          "link": 9
-        },
-        {
-          "name": "latent_image",
-          "type": "*",
-          "link": 10
-        }
-      ],
-      "outputs": [
-        {
-          "name": "out",
-          "type": "*",
-          "links": []
-        }
-      ],
-      "widgets_values": [
-        30,
-        3.0,
-        "euler",
-        "sgm_uniform",
-        1.0
-      ]
-    },
-    {
-      "id": 11,
-      "type": "VAEDecode",
-      "pos": [
-        0,
-        840
-      ],
-      "size": [
-        320,
-        220
-      ],
-      "flags": {},
-      "order": 12,
-      "mode": 0,
-      "inputs": [
-        {
           "name": "samples",
           "type": "*",
-          "link": 11
+          "link": 10
         },
         {
           "name": "vae",
           "type": "*",
-          "link": 12
+          "link": 11
         }
       ],
       "outputs": [
@@ -429,7 +399,7 @@
       "id": 101,
       "type": "SaveImage",
       "pos": [
-        340,
+        0,
         840
       ],
       "size": [
@@ -437,13 +407,13 @@
         220
       ],
       "flags": {},
-      "order": 13,
+      "order": 12,
       "mode": 0,
       "inputs": [
         {
           "name": "images",
           "type": "*",
-          "link": 13
+          "link": 12
         }
       ],
       "outputs": [
@@ -479,13 +449,13 @@
       3,
       10,
       0,
-      1008,
+      1007,
       0,
       "*"
     ],
     [
       4,
-      1008,
+      1007,
       0,
       7,
       0,
@@ -501,7 +471,7 @@
     ],
     [
       6,
-      25,
+      100,
       0,
       8,
       0,
@@ -509,7 +479,7 @@
     ],
     [
       7,
-      100,
+      5,
       0,
       8,
       1,
@@ -517,7 +487,7 @@
     ],
     [
       8,
-      5,
+      3,
       0,
       8,
       2,
@@ -525,7 +495,7 @@
     ],
     [
       9,
-      3,
+      1,
       0,
       8,
       3,
@@ -533,14 +503,6 @@
     ],
     [
       10,
-      1,
-      0,
-      8,
-      4,
-      "*"
-    ],
-    [
-      11,
       8,
       0,
       11,
@@ -548,7 +510,7 @@
       "*"
     ],
     [
-      12,
+      11,
       2,
       0,
       11,
@@ -556,7 +518,7 @@
       "*"
     ],
     [
-      13,
+      12,
       11,
       0,
       101,
