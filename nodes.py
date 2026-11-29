@@ -741,7 +741,8 @@ class LayerSelectivePrecisionPatch:
                 "target_steps": ("STRING", {"default": "0"}),
                 "exact_layers": ("STRING", {"default": "0,1,45,48,49"}),
                 "min_tokens": ("INT", {"default": 12288, "min": 0, "max": 262144, "step": 256}),
-            }
+            },
+            "optional": {"probe_mode": ("BOOLEAN", {"default": False})},
         }
 
     RETURN_TYPES = ("MODEL",)
@@ -752,7 +753,7 @@ class LayerSelectivePrecisionPatch:
         "Composes directly with sparse attention nodes via dense_backend='inherit'."
     )
 
-    def patch(self, model, exact_backend, fast_backend, target_steps, exact_layers, min_tokens):
+    def patch(self, model, exact_backend, fast_backend, target_steps, exact_layers, min_tokens, probe_mode=False):
         policy = LayerPrecisionPolicy(
             target_steps=parse_index_set(target_steps),
             exact_layers=parse_index_set(exact_layers),
@@ -764,6 +765,7 @@ class LayerSelectivePrecisionPatch:
             model, policy,
             exact_fn=get_exact_backend(exact_backend),
             fast_fn=get_exact_backend(fast_backend),
+            probe_mode=bool(probe_mode),
         )
         return (patched,)
 
@@ -786,7 +788,16 @@ class LayerSelectivePrecisionStats:
         rt = model.model_options.get(LAYER_PRECISION_RUNTIME_KEY)
         if rt is None:
             return (0, 0, 0, "no_runtime")
-        summary = f"total={rt.total} exact={rt.exact_calls} fast={rt.fast_calls} reason={rt.last_reason}"
+        top = ""
+        if rt.probe_records:
+            try:
+                from .core.layer_precision import select_exact_layers_from_profile
+            except ImportError:
+                from core.layer_precision import select_exact_layers_from_profile
+            sel = select_exact_layers_from_profile(rt.probe_records, budget_k=10, always_exact=(0, 49))
+            top = " top10=" + ",".join(str(i) for i in sel)
+        summary = f"total={rt.total} exact={rt.exact_calls} fast={rt.fast_calls} reason={rt.last_reason}{top}"
+        print(f"[LAYER-PROBE] {summary}", flush=True)
         values = (rt.total, rt.exact_calls, rt.fast_calls, summary)
         if reset:
             rt.reset()
