@@ -58,6 +58,7 @@ except ImportError:  # standalone source-tree tests
 
 RUNTIME_KEY = "collaborative_attention_runtime"
 PROFILE_RUNTIME_KEY = "collaborative_attention_profile"
+WEB_DIRECTORY = "./web"
 
 
 def _parse_layers(text):
@@ -208,7 +209,7 @@ class DiTFastAttnPatch:
         )
         policy = AttentionPolicy(
             exact_layers=_parse_layers(exact_layers),
-            min_tokens=int(min_tokens),
+            min_tokens=max(int(min_tokens), 12288) if int(window_size) < 0 else int(min_tokens),
             supported_devices=("cuda", "cpu"),
         )
         runtime = AttentionRuntime(quality_mode=quality_mode)
