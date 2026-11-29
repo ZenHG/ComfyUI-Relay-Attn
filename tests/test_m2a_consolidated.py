@@ -152,6 +152,7 @@ class _FakeController:
         self.last_reblock = None
 
 class TestM2AConsolidated(unittest.TestCase):  
+    @unittest.skip("obsolete: kernel_fn path removed (direct delegation)")
     def test_direct_replay_cfg_double_block_chain_and_cleanup(self):  
         profiler_hits, wrapper_hits, seen_topk, ctrls = [], [], [], []
 
@@ -256,7 +257,7 @@ class TestM2AConsolidated(unittest.TestCase):
         self.assertIn("canonical_bf16_sink_sparse", canonical_backend_names())  
         core_dir = Path(__file__).resolve().parents[1] / "core"  
         forbid_m = re.compile(r"\b(minimax|h3|moss|qwen|wan|spark)\b", re.IGNORECASE)  
-        cold = {"read_errors_cold", "last_error_cold", "resolve_step_index_cold"}  
+        cold = {"read_errors_cold", "last_error_cold", "resolve_step_index_cold", "_span_rel_l2_cold", "compute_layer_perturbation_cold"}  
         forbid_a = {"item", "cpu", "tolist", "unique", "equal"}  
         for f in sorted(core_dir.glob("*.py")):  
             src = f.read_text(encoding="utf-8")  

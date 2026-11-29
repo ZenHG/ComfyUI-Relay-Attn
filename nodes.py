@@ -22,6 +22,8 @@ try:
     from .profiler import StageProfiler
     from .residual import probe_relative_error
     from .runtime import AttentionRuntime, StepTracker
+    from .core.layer_precision import LayerPrecisionPolicy, parse_index_set
+    from .layer_precision_patcher import install_layer_precision_patch, LAYER_PRECISION_RUNTIME_KEY
 except ImportError:  # standalone source-tree tests
     from adapters import RUNTIME_KEY as STATIC_KV_RUNTIME_KEY
     from adapters import adapter_names, get_model_adapter
@@ -37,6 +39,8 @@ except ImportError:  # standalone source-tree tests
     from profiler import StageProfiler
     from residual import probe_relative_error
     from runtime import AttentionRuntime, StepTracker
+    from core.layer_precision import LayerPrecisionPolicy, parse_index_set
+    from layer_precision_patcher import install_layer_precision_patch, LAYER_PRECISION_RUNTIME_KEY
 
 RUNTIME_KEY = "collaborative_attention_runtime"
 PROFILE_RUNTIME_KEY = "collaborative_attention_profile"
@@ -726,12 +730,77 @@ class CanonicalBlockSparseStats:
         return values
 
 
+class LayerSelectivePrecisionPatch:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "model": ("MODEL",),
+                "exact_backend": (["sdpa", "kitchen", "sage", "flash"],),
+                "fast_backend": (["kitchen", "sage", "sdpa"],),
+                "target_steps": ("STRING", {"default": "0"}),
+                "exact_layers": ("STRING", {"default": "0,1,45,48,49"}),
+                "min_tokens": ("INT", {"default": 12288, "min": 0, "max": 262144, "step": 256}),
+            }
+        }
+
+    RETURN_TYPES = ("MODEL",)
+    FUNCTION = "patch"
+    CATEGORY = "model_patches/attention"
+    DESCRIPTION = (
+        "Model-agnostic zero-copy layer-selective mixed-precision attention scheduler. "
+        "Composes directly with sparse attention nodes via dense_backend='inherit'."
+    )
+
+    def patch(self, model, exact_backend, fast_backend, target_steps, exact_layers, min_tokens):
+        policy = LayerPrecisionPolicy(
+            target_steps=parse_index_set(target_steps),
+            exact_layers=parse_index_set(exact_layers),
+            exact_backend=str(exact_backend),
+            fast_backend=str(fast_backend),
+            min_tokens=int(min_tokens),
+        )
+        patched = install_layer_precision_patch(
+            model, policy,
+            exact_fn=get_exact_backend(exact_backend),
+            fast_fn=get_exact_backend(fast_backend),
+        )
+        return (patched,)
+
+
+class LayerSelectivePrecisionStats:
+    OUTPUT_NODE = True
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {"model": ("MODEL",), "reset": ("BOOLEAN", {"default": False})},
+            "optional": {"after_sampling": ("LATENT",)},
+        }
+
+    RETURN_TYPES = ("INT", "INT", "INT", "STRING")
+    FUNCTION = "read"
+    CATEGORY = "model_patches/attention"
+
+    def read(self, model, reset, after_sampling=None):
+        rt = model.model_options.get(LAYER_PRECISION_RUNTIME_KEY)
+        if rt is None:
+            return (0, 0, 0, "no_runtime")
+        summary = f"total={rt.total} exact={rt.exact_calls} fast={rt.fast_calls} reason={rt.last_reason}"
+        values = (rt.total, rt.exact_calls, rt.fast_calls, summary)
+        if reset:
+            rt.reset()
+        return values
+
+
 NODE_CLASS_MAPPINGS = {
     "DiTFastAttnPatch": DiTFastAttnPatch,
     "ContextWindowPatch": ContextWindowPatch,
     "ContextWindowStats": ContextWindowStats,
     "CollaborativeAttentionStats": CollaborativeAttentionStats,
     "ModelAnchorCapture": ModelAnchorCapture,
+    "LayerSelectivePrecisionPatch": LayerSelectivePrecisionPatch,
+    "LayerSelectivePrecisionStats": LayerSelectivePrecisionStats,
     "StaticKVPatch": StaticKVPatch,
     "CanonicalBlockSparsePatch": CanonicalBlockSparsePatch,
     "CanonicalBlockSparseStats": CanonicalBlockSparseStats,
@@ -744,6 +813,8 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "ContextWindowStats": "Collaborative Context Window Stats",
     "CollaborativeAttentionStats": "Collaborative Attention Stats",
     "ModelAnchorCapture": "Collaborative Anchor Capture (L2)",
+    "LayerSelectivePrecisionPatch": "Collaborative Layer-Selective Precision (M4A-1)",
+    "LayerSelectivePrecisionStats": "Collaborative Layer-Selective Precision Stats",
     "StaticKVPatch": "Collaborative Static K/V · Instrument",
     "CanonicalBlockSparsePatch": "Collaborative Canonical Block-Sparse (M2A)",
     "CanonicalBlockSparseStats": "Collaborative Canonical Block-Sparse Stats",
