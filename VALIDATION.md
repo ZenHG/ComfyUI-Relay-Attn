@@ -194,3 +194,30 @@ H3 结论：统一 runtime residual 配置无法兼顾速度和质量；strict �
 **根因**：Reblock 建树（reblock_permutation_build_total）单步占比小（~12.5s/步），真正耗时是 `sparse_attention`（实际注意力）+ `output_unpack`——复用排列省不到它们；reuse 的 pack/unpack 开销 > 建树节省。
 **止损**：Reblock 复用路线终止（build×7<15s 判据）。reuse 节点默认 `cross_step_mode="off"`、`storage_mode="gpu_compact"`，为独立节点，不接入主线 warmup1 工作流 → **不干扰主线**。
 **回退**：主线 = warmup1（1.97×，轨B四维全过）；真提速转 M4A-2（NVFP4 瘦身攻 57.7s prefetch+linear）。
+
+---
+
+## PostCFGCache（MOSSImage R4 生图）帕累托定版 + CALC_COND_BATCH 负结果（2026-11-29 同进程 ABA）
+
+环境：MOSS 30-step / CFG3 / 1024² / ref=SDPA seed42；真实运行取 history execution_start→success（剔排队）。
+
+### 定版三档预设（nodes.py PostCFGCachePatch，predict_space=denoised order=2）
+| 预设 | 参数 | 耗时 | 提速 | SSIM | PSNR | LPIPS | 定位 |
+|---|---|---:|---:|---:|---:|---:|---|
+| strict_lossless | thr0.12 g0.75 maxc1 wu5 | 57.2s | 1.23× | 0.9950 | 41.7 | 0.0033 | 三线像素无损（比 strict residual-window 84.5s 快 27.3s）|
+| balanced_odd | thr0.25 g0.85 maxc1 wu5 | 51.5s | 1.37× | 0.9883 | 37.1 | 0.0118 | 零连跳奇相位甜点（PSNR/LPIPS 双过）|
+| fast_turbo | thr0.28 g0.80 maxc3 wu3 | 46.6s | 1.51× | 0.9821 | 34.1 | 0.016 | 速度画质双杀 LazyCache |
+
+### 对标 ComfyUI 原生 LazyCache（reuse0.2 正确位置 UNETLoader→LazyCache→SLG）
+| | 耗时 | SSIM | PSNR | LPIPS |
+|---|---:|---:|---:|---:|
+| LazyCache | 49.3s | 0.907 | 30.9 | 0.132 |
+| fast_turbo | 46.6s | 0.9821 | 34.1 | 0.016 |
+
+fast_turbo 比 LazyCache 快 2.7s，SSIM +0.0751、PSNR +3.2dB、LPIPS 8.25× 优。
+
+### 相位锚定规律（可入文档）
+同为 11 次孤立跳、耗时几乎一致（51.5 vs 51.6s）：奇相位(7,9,..27) 避开高曲率早步8 → SSIM 0.9883/PSNR 37.1；偶相位(8,10,..28) 命中早步8 → 0.9835/34.4（差 +0.0048 SSIM / +2.7dB）。允许连跳2步则触发 2³=8× 截断误差断崖（strict thr0.20 含连跳对 20-21/23-24/26-27 → 0.9835）。
+
+### 负结果：CALC_COND_BATCH 预合并分支解耦（HiCacheBranch，已删）
+在 CALC_COND_BATCH 层缓存 cond/uncond（CFG 合并前），CFG=3 把 cond 预测误差放大 3× → 全部 basis/space/uncond 率变体 SSIM≈0.50（LPIPS≈0.58）。与 basis(denoised/zero_order)、predict_space、uncond 解耦率无关。根因=错层（预合并）。已删 hicache_branch_patcher.py / core/hicache_branch.py，仅留此负结果。
