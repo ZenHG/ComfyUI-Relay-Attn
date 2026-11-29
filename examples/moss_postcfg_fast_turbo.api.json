@@ -1,0 +1,163 @@
+{
+  "1": {
+    "class_type": "EmptyFlux2LatentImage",
+    "inputs": {
+      "width": 1024,
+      "height": 1024,
+      "batch_size": 1
+    }
+  },
+  "2": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "flux2-vae.safetensors"
+    }
+  },
+  "3": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "",
+      "clip": [
+        "6",
+        0
+      ]
+    }
+  },
+  "5": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "A Japanese woman, delicate feminine facial features, soft rounded cheeks, short chin, downturned tareme doe eyes, prominent under-eye aegyo-sal, gentle curved soft eyebrows, soft-button nose, small pouty mouth with translucent glossy pink lips, translucent matte alabaster skin, pink blush swept high on the cheekbones directly under the eyes (Igari style makeup), delicate see-through pieced bangs (shishi bangs), elegant Japanese aesthetic, soft diffused warm light.\n\nShe with a wide-eyed, innocent expression, blinking slowly as if completely confused by the situation, a look of pure purity and naivety, wearing a white lace vintage blouse with a high collar, her hands clasped together near her chin, soft ethereal lighting making her skin glow.\n",
+      "clip": [
+        "6",
+        0
+      ]
+    }
+  },
+  "6": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen3.5_9b_int8_convrot.safetensors",
+      "type": "moss_image",
+      "device": "default"
+    }
+  },
+  "7": {
+    "class_type": "SkipLayerGuidanceDiTSimple",
+    "inputs": {
+      "double_layers": "",
+      "single_layers": "22",
+      "start_percent": 0.0,
+      "end_percent": 1.0,
+      "model": [
+        "postcfg",
+        0
+      ]
+    }
+  },
+  "8": {
+    "class_type": "KSampler",
+    "inputs": {
+      "seed": [
+        "25",
+        0
+      ],
+      "steps": 30,
+      "cfg": 3.0,
+      "sampler_name": "euler",
+      "scheduler": "sgm_uniform",
+      "denoise": 1.0,
+      "model": [
+        "100",
+        0
+      ],
+      "positive": [
+        "5",
+        0
+      ],
+      "negative": [
+        "3",
+        0
+      ],
+      "latent_image": [
+        "1",
+        0
+      ]
+    }
+  },
+  "10": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "1111_hina_MOSSImage_R4_bf16.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "11": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "8",
+        0
+      ],
+      "vae": [
+        "2",
+        0
+      ]
+    }
+  },
+  "21": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "filename_prefix": "moss_fa4_base_ab/sdpa/post",
+      "images": [
+        "19",
+        0
+      ]
+    }
+  },
+  "25": {
+    "class_type": "SeedNode",
+    "inputs": {
+      "seed": 837557963393489
+    }
+  },
+  "100": {
+    "class_type": "ModelAttentionBackend",
+    "inputs": {
+      "attention": "pytorch attention",
+      "model": [
+        "7",
+        0
+      ]
+    }
+  },
+  "101": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "filename_prefix": "collaborative_attention/moss_fast",
+      "images": [
+        "11",
+        0
+      ]
+    }
+  },
+  "postcfg": {
+    "class_type": "PostCFGCachePatch",
+    "inputs": {
+      "model": [
+        "10",
+        0
+      ],
+      "preset": "fast_turbo",
+      "predict_space": "denoised",
+      "order": 2,
+      "gamma": 0.8,
+      "reuse_threshold": 0.28,
+      "start_percent": 0.15,
+      "end_percent": 0.95,
+      "warmup_steps": 3,
+      "tail_exact_steps": 2,
+      "max_consecutive_skips": 3,
+      "max_rel_delta": 0.25
+    }
+  }
+}
