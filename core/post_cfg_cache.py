@@ -1,12 +1,6 @@
 # -*- coding: utf-8 -*-
 # SPDX-License-Identifier: MIT
-"""Model-agnostic post-guidance merged-trajectory 2nd-order forecaster and adaptive cache gate.
-
-Strict architectural invariants:
-    1. Zero model-specific or external plugin/kernel names anywhere in this module.
-    2. Zero GPU->CPU synchronization outside explicit ``*_cold`` step-entry helpers.
-    3. Bounded VRAM: holds at most 3 latent-shaped tensors (< 4 MB at 1024^2).
-"""
+"""Model-agnostic post-guidance merged-trajectory 2nd-order forecaster + anchor gate (zero sync, <4MB)."""
 
 from __future__ import annotations
 

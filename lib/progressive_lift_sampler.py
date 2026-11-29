@@ -1,15 +1,6 @@
 # -*- coding: utf-8 -*-
 # SPDX-License-Identifier: MIT
-"""Unified 4D/5D PDD-safe Progressive-Resolution Sampler & Resolution-Gated Stage-2 Backend Patch.
-
-Guarantees:
-    1. PDD-safe & 0 extra NFE: runs native ``sigmas[:k+1]`` untouched, captures exact
-       ``x0_low`` from step ``k-1`` via ComfyUI's callback, converts via ``process_latent_out``.
-    2. Exact model-native re-noising: passes ``x0_lifted_vae`` into Stage-2 ``guider.sample``
-       on ``sigmas[k:]`` so ``process_latent_in + noise_scaling(sigmas[k])`` stays 100% on-manifold.
-    3. Composes orthogonally with ``PostCFGCachePatch`` (MOSS <30s) and
-       ``ResolutionGatedAttentionPatch`` (High-Res H3-Image 2K-4K).
-"""
+"""Unified 4D/5D PDD-safe progressive-resolution sampler + resolution-gated Stage-2 attention patch."""
 
 from __future__ import annotations
 

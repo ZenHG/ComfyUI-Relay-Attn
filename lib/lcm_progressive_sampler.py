@@ -1,15 +1,6 @@
 # -*- coding: utf-8 -*-
 # SPDX-License-Identifier: MIT
-"""Single-Pass Native LCM Progressive-Resolution Sampler (drop-in replacement for SamplerLCM).
-
-Directly plugs into ComfyUI's ``SamplerCustom`` ``sampler`` socket so:
-    1. Exact ``SamplerLCM`` ``s_noise -> s_noise_end`` linear schedule is preserved across
-       the Stage-1 -> Stage-2 resolution lift (zero +22% late-step noise spike).
-    2. Single ``CFGGuider.sample`` invocation: zero duplicate conditioning setup and lower
-       peak VRAM than two-stage ``guider.sample`` wrappers.
-    3. Exact ``process_latent_out`` -> tiled image-VAE pixel anchor -> ``process_latent_in``
-       -> ``model_sampling.noise_scaling`` roundtrip (4D & 5D unified, 12 GB VRAM safe).
-"""
+"""Single-pass native LCM progressive-resolution sampler (drop-in SamplerLCM, s_noise-continuous)."""
 
 from __future__ import annotations
 

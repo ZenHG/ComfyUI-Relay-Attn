@@ -1,12 +1,6 @@
 # -*- coding: utf-8 -*-
 # SPDX-License-Identifier: MIT
-"""ComfyUI WrappersMP-native Post-CFG/Post-SLG Merged-Output 2nd-Order Cache Patcher.
-
-Hooks:
-    - ``WrappersMP.OUTER_SAMPLE``: run lifecycle (sigma schedule capture + pre-VAE cleanup).
-    - ``WrappersMP.PREDICT_NOISE``: post-CFG & post-SLG merged output (zero CFG error amplification).
-    - ``CallbacksMP.ON_CLEANUP``: release buffers on model unload.
-"""
+"""ComfyUI WrappersMP PREDICT_NOISE post-CFG 2nd-order cache patcher (OUTER_SAMPLE + PREDICT_NOISE + ON_CLEANUP)."""
 
 from __future__ import annotations
 
