@@ -4,17 +4,34 @@
       "id": 1,
       "type": "EmptyFlux2LatentImage",
       "pos": [
-        0,
-        0
+        -30,
+        20
       ],
       "size": [
-        320,
-        220
+        360,
+        180
       ],
       "flags": {},
       "order": 0,
       "mode": 0,
-      "inputs": [],
+      "inputs": [
+        {
+          "name": "width",
+          "type": "INT",
+          "link": 12,
+          "widget": {
+            "name": "width"
+          }
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "link": 13,
+          "widget": {
+            "name": "height"
+          }
+        }
+      ],
       "outputs": [
         {
           "name": "out",
@@ -38,12 +55,12 @@
       "id": 10,
       "type": "UNETLoader",
       "pos": [
-        340,
-        0
+        -420,
+        540
       ],
       "size": [
-        320,
-        220
+        360,
+        180
       ],
       "flags": {},
       "order": 1,
@@ -65,12 +82,12 @@
       "id": 2,
       "type": "VAELoader",
       "pos": [
-        680,
-        0
+        -420,
+        20
       ],
       "size": [
-        320,
-        220
+        360,
+        180
       ],
       "flags": {},
       "order": 2,
@@ -91,12 +108,12 @@
       "id": 6,
       "type": "CLIPLoader",
       "pos": [
-        0,
+        -420,
         280
       ],
       "size": [
-        320,
-        220
+        360,
+        180
       ],
       "flags": {},
       "order": 4,
@@ -119,12 +136,12 @@
       "id": 3,
       "type": "CLIPTextEncode",
       "pos": [
-        340,
+        -30,
         280
       ],
       "size": [
-        320,
-        220
+        360,
+        180
       ],
       "flags": {},
       "order": 5,
@@ -151,12 +168,12 @@
       "id": 5,
       "type": "CLIPTextEncode",
       "pos": [
-        680,
-        280
+        -30,
+        540
       ],
       "size": [
-        320,
-        220
+        360,
+        180
       ],
       "flags": {},
       "order": 6,
@@ -183,12 +200,12 @@
       "id": 7,
       "type": "SkipLayerGuidanceDiTSimple",
       "pos": [
-        1020,
-        280
+        -30,
+        800
       ],
       "size": [
-        320,
-        220
+        360,
+        180
       ],
       "flags": {},
       "order": 7,
@@ -218,12 +235,12 @@
       "id": 100,
       "type": "DiTFastAttnPatch",
       "pos": [
-        0,
-        560
+        360,
+        20
       ],
       "size": [
-        320,
-        220
+        360,
+        180
       ],
       "flags": {},
       "order": 8,
@@ -277,12 +294,12 @@
       "id": 8,
       "type": "KSampler",
       "pos": [
-        340,
-        560
+        750,
+        20
       ],
       "size": [
-        320,
-        220
+        360,
+        290
       ],
       "flags": {},
       "order": 9,
@@ -330,12 +347,12 @@
       "id": 11,
       "type": "VAEDecode",
       "pos": [
-        680,
-        560
+        1140,
+        20
       ],
       "size": [
-        320,
-        220
+        360,
+        180
       ],
       "flags": {},
       "order": 10,
@@ -365,12 +382,12 @@
       "id": 101,
       "type": "SaveImage",
       "pos": [
-        1020,
-        560
+        1530,
+        20
       ],
       "size": [
-        320,
-        220
+        360,
+        180
       ],
       "flags": {},
       "order": 11,
@@ -392,6 +409,65 @@
       "widgets_values": [
         "relay_attn/moss_ditfastattn"
       ]
+    },
+    {
+      "id": 102,
+      "type": "ResolutionSelector",
+      "pos": [
+        -420,
+        800
+      ],
+      "size": [
+        360,
+        180
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "aspect_ratio",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "megapixels",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "multiple",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "preview",
+          "type": "RESOLUTION_PREVIEW",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "width",
+          "type": "INT",
+          "links": [
+            12
+          ]
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": [
+            13
+          ]
+        }
+      ],
+      "widgets_values": [
+        "1:1 (Square)",
+        1.0,
+        16
+      ],
+      "title": "分辨率"
     }
   ],
   "links": [
@@ -482,10 +558,28 @@
       101,
       0,
       "*"
+    ],
+    [
+      12,
+      102,
+      0,
+      1,
+      0,
+      "INT"
+    ],
+    [
+      13,
+      102,
+      1,
+      1,
+      1,
+      "INT"
     ]
   ],
   "groups": [],
   "config": {},
   "extra": {},
-  "version": 0.4
+  "version": 0.4,
+  "last_node_id": 102,
+  "last_link_id": 13
 }

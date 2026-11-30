@@ -53,8 +53,14 @@
         0
       ],
       "prompt": "",
-      "width": 1024,
-      "height": 1024
+      "width": [
+        "102",
+        0
+      ],
+      "height": [
+        "102",
+        1
+      ]
     }
   },
   "zero": {
@@ -169,6 +175,14 @@
       "tail_exact_steps": 2,
       "max_consecutive_skips": 3,
       "max_rel_delta": 0.25
+    }
+  },
+  "102": {
+    "class_type": "ResolutionSelector",
+    "inputs": {
+      "aspect_ratio": "1:1 (Square)",
+      "megapixels": 1.0,
+      "multiple": 16
     }
   }
 }
