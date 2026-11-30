@@ -40,7 +40,7 @@ Model prerequisites: MOSS examples need MOSSImage R4, Qwen3.5 text encoder, and 
 - **MOSS image generation:** use `PostCFGCachePatch(strict_lossless)` by default. Use `fast_turbo` when perceptual drift is acceptable.
 - **H3-Image quality-first:** keep SDPA as the reference. No tested H3-Image 4K combination currently passes the strict quality gate with attributable speedup.
 - **H3-Image speed-first:** Kitchen is viable only with same-seed A/B validation.
-- **Probes:** use `preview` for debugging, `balanced` for a trade-off, `strict` for final validation, and an offline `calibrated` plan to remove runtime probes.
+- **Probes:** use `preview` for debugging, `balanced` for a trade-off, `strict` for final validation. `h3_video` is a preset tuned for H3 video progressive sampling (Kitchen + adaptive window + auto residual budget). Offline calibration is driven by `calibrate=True` (not a quality_mode).
 
 ## Public nodes
 

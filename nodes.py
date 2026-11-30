@@ -96,7 +96,7 @@ class DiTFastAttnPatch:
                 "model": ("MODEL",),
                 "exact_backend": (["sdpa", "kitchen", "sage", "flash4"],),
                 "approximate_backend": (["window_sparse", "sparge", "sol", "tome"],),
-                "quality_mode": (["strict", "balanced", "calibrated", "preview", "custom"],),
+                "quality_mode": (["strict", "balanced", "preview", "h3_video", "custom"],),
             },
             "optional": {
                 "topk": ("FLOAT", {"default": 0.25, "min": 0.05, "max": 1.0, "step": 0.05}),
@@ -132,7 +132,9 @@ class DiTFastAttnPatch:
     CATEGORY = "model_patches/attention"
     DESCRIPTION = (
         "Model-agnostic DiTFastAttn residual scheduling with pluggable sparse/token "
-        "backends. strict is default; calibrated trusts an offline plan; preview disables gates."
+        "backends. strict is default; preview disables gates; h3_video is a preset tuned "
+        "for H3 video progressive sampling. Offline calibration is driven by calibrate=True, "
+        "not quality_mode."
     )
 
     def patch(
@@ -140,7 +142,7 @@ class DiTFastAttnPatch:
         model,
         exact_backend,
         approximate_backend,
-        topk,
+        topk=0.25,
         token_ratio=0.3,
         extra_tokens=256,
         window_size=128,
@@ -163,21 +165,46 @@ class DiTFastAttnPatch:
         calibration_steps="",
         cache_mode="residual",
         cache_budget_mb=4096,
+        cache_budget_max_fraction=0.25,
         profile=False,
         profile_output="",
         step_backends="",
     ):
         quality_mode = str(quality_mode)
-        if quality_mode == "strict":
-            probe_count, quality_threshold = 8, 0.02
-        elif quality_mode == "balanced":
-            probe_count, quality_threshold = 4, 0.05
-        elif quality_mode == "calibrated":
-            probe_count, quality_threshold = 0, 0.0
-        elif quality_mode == "preview":
-            probe_count, quality_threshold = 0, 0.0
-        elif quality_mode != "custom":
+        presets = {
+            "strict": dict(probe_count=8, quality_threshold=0.02),
+            "balanced": dict(probe_count=4, quality_threshold=0.05),
+            "preview": dict(probe_count=0, quality_threshold=0.0),
+            "h3_video": dict(
+                exact_backend="kitchen",
+                approximate_backend="window_sparse",
+                topk=0.25,
+                window_size=-1,
+                cache_mode="residual",
+                cache_budget_mb=0,              # 0 = auto
+                cache_budget_max_fraction=0.25, # 残差缓存 ≤ 可用显存 25%
+                approx_start=0.0,
+                approx_end=0.8,
+                min_tokens=12288,
+                probe_count=4,
+                quality_threshold=0.05,
+            ),
+            "custom": {},
+        }
+        ov = presets.get(quality_mode)
+        if ov is None:
             raise ValueError(f"Unsupported quality_mode: {quality_mode}")
+        probe_count = int(ov.get("probe_count", probe_count))
+        quality_threshold = float(ov.get("quality_threshold", quality_threshold))
+        exact_backend = str(ov.get("exact_backend", exact_backend))
+        approximate_backend = str(ov.get("approximate_backend", approximate_backend))
+        window_size = int(ov.get("window_size", window_size))
+        cache_mode = str(ov.get("cache_mode", cache_mode))
+        cache_budget_mb = int(ov.get("cache_budget_mb", cache_budget_mb))
+        cache_budget_max_fraction = float(ov.get("cache_budget_max_fraction", 0.25))
+        approx_start = float(ov.get("approx_start", approx_start))
+        approx_end = float(ov.get("approx_end", approx_end))
+        min_tokens = int(ov.get("min_tokens", min_tokens))
         probe_count = int(probe_count)
         quality_threshold = float(quality_threshold)
         approx_start = float(approx_start)
@@ -216,10 +243,11 @@ class DiTFastAttnPatch:
         tracker = StepTracker()
         schedule = None
         calibrator = None
+        auto_block_bytes = None
         calibrating = False
 
         def ensure_schedule(total_steps):
-            nonlocal schedule, calibrator
+            nonlocal schedule, calibrator, auto_block_bytes
             if schedule is None:
                 if calibrate:
                     schedule = ResidualSchedule(["full"] * total_steps)
@@ -246,7 +274,14 @@ class DiTFastAttnPatch:
                         methods[0] = "full"
                         methods[-1] = "full"
                     schedule = ResidualSchedule(methods)
-            schedule.cache_budget_bytes = int(cache_budget_mb) * 1024 * 1024
+            if int(cache_budget_mb) > 0:
+                schedule.cache_budget_bytes = int(cache_budget_mb) * 1024 * 1024
+            elif auto_block_bytes is not None:
+                schedule.set_auto_budget(
+                    per_block_bytes=auto_block_bytes,
+                    max_fraction=float(cache_budget_max_fraction),
+                )
+            # else: auto_block_bytes 尚未观测到（首次 step），budget 保持 None = 不限制
             return schedule
 
         def measured_approximate(q, k, v, heads, **kwargs):
@@ -254,7 +289,7 @@ class DiTFastAttnPatch:
             return approximate_fn(q, k, v, heads, **kwargs)
 
         def override(q, k, v, heads, mask=None, **kwargs):
-            nonlocal schedule, calibrating
+            nonlocal schedule, calibrating, auto_block_bytes
             q, k, v = _unwrap(q), _unwrap(k), _unwrap(v)
             transformer_options = kwargs.get("transformer_options") or {}
             tracked = tracker.read_in_block(transformer_options)
@@ -264,6 +299,8 @@ class DiTFastAttnPatch:
                 runtime.last_reason = "no_schedule"
                 return exact_fn(q, k, v, heads, mask=mask, **kwargs)
             step_index, total_steps = tracked
+            if auto_block_bytes is None and q.numel() > 0:
+                auto_block_bytes = q.numel() * q.element_size()
             exact_fn_step = (
                 step_backend_fns[step_backend_names[step_index]]
                 if 0 <= step_index < len(step_backend_names)
@@ -415,6 +452,18 @@ class DiTFastAttnPatch:
                     tracked = tracker.read_in_block(options) if isinstance(options, dict) else None
                     if tracked is not None and tracked[0] >= tracked[1] - 1:
                         profiler.dump()
+                        print(
+                            f"[DiTFastAttn runtime] quality_mode={runtime.quality_mode} "
+                            f"total={runtime.total} exact={runtime.exact} "
+                            f"approximate={runtime.approximate} probe={runtime.probe} "
+                            f"fallback={runtime.fallback} kernel_error={runtime.kernel_error} "
+                            f"approx_calls={runtime.approximate_calls} "
+                            f"residual_cache={runtime.residual_cache} residual_window={runtime.residual_window} "
+                            f"output_share={runtime.output_share} quality_pass={runtime.quality_pass} "
+                            f"quality_fallback={runtime.quality_fallback} last_error={runtime.last_error:.6f} "
+                            f"reason={runtime.last_reason}",
+                            flush=True,
+                        )
                 return out
 
             patched.set_model_unet_function_wrapper(unet_step_wrapper)

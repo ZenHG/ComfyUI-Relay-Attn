@@ -40,7 +40,7 @@ Relay-Attn 是 ComfyUI 协同加速节点包：轨迹缓存跳过整个去噪步
 - **MOSS 生图**：默认 `PostCFGCachePatch(strict_lossless)`；可接受感知漂移时用 `fast_turbo`。
 - **H3-Image 严格质量**：暂以 SDPA 为参考；当前没有同时通过严格质量门且有可归因提速的 4K 组合。
 - **H3-Image 速度优先**：Kitchen 仅在同 seed A/B 验证后使用。
-- **探针**：`preview` 调试、`balanced` 折中、`strict` 最终验收；离线 `calibrated` 计划可移除运行时探针。
+- **探针**：`preview` 调试、`balanced` 折中、`strict` 最终验收；`h3_video` 是 H3 视频渐进采样专用预设（Kitchen + 自适应窗口 + auto 残差预算）。离线校准由 `calibrate=True` 驱动（不是 quality_mode）。
 
 ## 公开节点
 

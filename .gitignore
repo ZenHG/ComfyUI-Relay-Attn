@@ -18,6 +18,7 @@ node.zip
 nul
 
 # 本地开发（不进 git，仅用户面节点包进 git）
+.workbuddy/
 tests/
 tools/
 docs/

@@ -82,6 +82,14 @@ class ResidualSchedule:
     def has_output(self, block_index):
         return block_index in self.outputs
 
+    def set_auto_budget(self, per_block_bytes: float, max_fraction: float = 0.25):
+        """按『每块残差大小 × 块数 × 比例』动态设预算，长序列自动降块转 exact，防 OOM。
+
+        per_block_bytes: 单块残差占用的估算字节（可从首次真实调用 q shape 推出）。
+        max_fraction: 残差缓存占全量预算的比例上限，跨显存通用（8GB 卡自动收紧）。
+        """
+        n_blocks = max(len(self.methods), 1)
+        self.cache_budget_bytes = int(per_block_bytes * n_blocks * max_fraction)
     def cache_residual(self, block_index, full_output, window_output):
         if self.freeze_cache:
             return False
