@@ -77,7 +77,7 @@ Runtime probes are intermediate error gates; they do not replace final same-seed
 
 - MOSS 1024²: `strict_lossless` reaches 1.23× and passes all three gates across three seeds; `fast_turbo` reaches 1.51× and beats native LazyCache.
 - H3-Image 4K: Kitchen 1.11×, FA4 0.83×. Kitchen+PostCFG reaches 1.55× and Sol/Sparge+PostCFG reach 1.46–1.50× / 1.39–1.44×, but all fail the strict quality gate.
-- Qwen 2.1: the Lightning 4-step LoRA is not compatible with `qwen_image_2.1_int8_convrot` in our tests; do not use it for delivery. No LoRA + 25-step/CFG3 is the valid quality reference.
+- Qwen 2.1 4K (user recipe): Kitchen is 1.50× vs SDPA. PostCFG strict/custom add 1.05× with 0 skipped steps at 4-step, Relay DiTFastAttn is 0.98× because GQA blocks sparse attention, and ResolutionGate is 1.04×. Our nodes add little beyond Kitchen on this workload.
 - ProgressiveLift, M2A/Reblock/Anchor/StaticKV, and related research nodes are `DEV_ONLY + EXPERIMENTAL`.
 - H3-Image seed sweeps should reuse one conditioning branch to avoid repeated VL encoding; use `--cache-none` only for benchmarks.
 
