@@ -1,12 +1,12 @@
 {
   "id": "workflow",
   "revision": 0,
-  "last_node_id": 224,
-  "last_link_id": 14,
+  "last_node_id": 101,
+  "last_link_id": 11,
   "nodes": [
     {
-      "id": "45",
-      "type": "PrimitiveStringMultiline",
+      "id": "1",
+      "type": "EmptyFlux2LatentImage",
       "pos": [
         0,
         0
@@ -18,26 +18,25 @@
       "flags": {},
       "order": 0,
       "mode": 0,
-      "inputs": [
-        {
-          "name": "value",
-          "type": "*",
-          "link": null
-        }
-      ],
+      "inputs": [],
       "outputs": [
         {
-          "name": "STRING",
+          "name": "LATENT",
           "type": "*",
-          "links": []
+          "links": [
+            6
+          ]
         }
       ],
-      "widgets_values": [],
-      "title": "Qwen 2.1 · PostCFG strict + Kitchen"
+      "widgets_values": [
+        2048,
+        2048,
+        1
+      ]
     },
     {
-      "id": "46",
-      "type": "PrimitiveStringMultiline",
+      "id": "2",
+      "type": "VAELoader",
       "pos": [
         460,
         0
@@ -49,26 +48,23 @@
       "flags": {},
       "order": 1,
       "mode": 0,
-      "inputs": [
-        {
-          "name": "value",
-          "type": "*",
-          "link": null
-        }
-      ],
+      "inputs": [],
       "outputs": [
         {
-          "name": "STRING",
+          "name": "VAE",
           "type": "*",
-          "links": []
+          "links": [
+            8
+          ]
         }
       ],
-      "widgets_values": [],
-      "title": "Qwen 2.1 · PostCFG strict + Kitchen"
+      "widgets_values": [
+        "texture_fix_vae_for_qwen_image_2.1_bf16.safetensors"
+      ]
     },
     {
-      "id": "48",
-      "type": "UNETLoader",
+      "id": "3",
+      "type": "CLIPTextEncode",
       "pos": [
         920,
         0
@@ -80,24 +76,28 @@
       "flags": {},
       "order": 2,
       "mode": 0,
-      "inputs": [],
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "*",
+          "link": 1
+        }
+      ],
       "outputs": [
         {
-          "name": "MODEL",
+          "name": "CONDITIONING",
           "type": "*",
           "links": [
-            12
+            5
           ]
         }
       ],
       "widgets_values": [
-        "qwen_image_2.1_int8_convrot.safetensors",
-        "default"
-      ],
-      "title": "Qwen 2.1 · PostCFG strict + Kitchen"
+        ""
+      ]
     },
     {
-      "id": "49",
+      "id": "5",
       "type": "CLIPTextEncode",
       "pos": [
         1380,
@@ -111,11 +111,6 @@
       "order": 3,
       "mode": 0,
       "inputs": [
-        {
-          "name": "text",
-          "type": "*",
-          "link": 1
-        },
         {
           "name": "clip",
           "type": "*",
@@ -131,12 +126,13 @@
           ]
         }
       ],
-      "widgets_values": [],
-      "title": "Qwen 2.1 · PostCFG strict + Kitchen"
+      "widgets_values": [
+        ""
+      ]
     },
     {
-      "id": "50",
-      "type": "KSampler",
+      "id": "6",
+      "type": "CLIPLoader",
       "pos": [
         1840,
         0
@@ -147,6 +143,37 @@
       ],
       "flags": {},
       "order": 4,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "CLIP",
+          "type": "*",
+          "links": [
+            1,
+            2
+          ]
+        }
+      ],
+      "widgets_values": [
+        "qwen3vl_8b_int8_convrot.safetensors",
+        "qwen_image",
+        "default"
+      ]
+    },
+    {
+      "id": "8",
+      "type": "KSampler",
+      "pos": [
+        0,
+        260
+      ],
+      "size": [
+        360,
+        180
+      ],
+      "flags": {},
+      "order": 5,
       "mode": 0,
       "inputs": [
         {
@@ -180,8 +207,7 @@
           "name": "LATENT",
           "type": "*",
           "links": [
-            7,
-            14
+            7
           ]
         }
       ],
@@ -193,44 +219,11 @@
         "euler",
         "simple",
         1.0
-      ],
-      "title": "Qwen 2.1 · PostCFG strict + Kitchen"
+      ]
     },
     {
-      "id": "51",
-      "type": "PreviewAny",
-      "pos": [
-        0,
-        260
-      ],
-      "size": [
-        360,
-        180
-      ],
-      "flags": {},
-      "order": 5,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "name": "STRING",
-          "type": "*",
-          "links": [
-            1
-          ]
-        }
-      ],
-      "widgets_values": [
-        [
-          "52",
-          0
-        ]
-      ],
-      "title": "Qwen 2.1 · PostCFG strict + Kitchen"
-    },
-    {
-      "id": "52",
-      "type": "ComfySwitchNode",
+      "id": "10",
+      "type": "UNETLoader",
       "pos": [
         460,
         260
@@ -245,26 +238,20 @@
       "inputs": [],
       "outputs": [
         {
-          "name": "output",
+          "name": "MODEL",
           "type": "*",
-          "links": []
+          "links": [
+            11
+          ]
         }
       ],
       "widgets_values": [
-        false,
-        [
-          "45",
-          0
-        ],
-        [
-          "46",
-          0
-        ]
-      ],
-      "title": "Qwen 2.1 · PostCFG strict + Kitchen"
+        "qwen_image_2.1_int8_convrot.safetensors",
+        "default"
+      ]
     },
     {
-      "id": "53",
+      "id": "11",
       "type": "VAEDecode",
       "pos": [
         920,
@@ -294,16 +281,15 @@
           "name": "IMAGE",
           "type": "*",
           "links": [
-            9
+            10
           ]
         }
       ],
-      "widgets_values": [],
-      "title": "Qwen 2.1 · PostCFG strict + Kitchen"
+      "widgets_values": []
     },
     {
-      "id": "57",
-      "type": "SaveImage",
+      "id": "100",
+      "type": "ModelAttentionBackend",
       "pos": [
         1380,
         260
@@ -317,29 +303,27 @@
       "mode": 0,
       "inputs": [
         {
-          "name": "images",
+          "name": "model",
           "type": "*",
           "link": 9
-        },
-        {
-          "name": "filename_prefix",
-          "type": "*",
-          "link": null
         }
       ],
       "outputs": [
         {
-          "name": "images",
+          "name": "model",
           "type": "*",
-          "links": []
+          "links": [
+            3
+          ]
         }
       ],
-      "widgets_values": [],
-      "title": "Qwen 2.1 · PostCFG strict + Kitchen"
+      "widgets_values": [
+        "comfy kitchen attention"
+      ]
     },
     {
-      "id": "58",
-      "type": "ResolutionSelector",
+      "id": "101",
+      "type": "SaveImage",
       "pos": [
         1840,
         260
@@ -351,30 +335,27 @@
       "flags": {},
       "order": 9,
       "mode": 0,
-      "inputs": [],
+      "inputs": [
+        {
+          "name": "images",
+          "type": "*",
+          "link": 10
+        }
+      ],
       "outputs": [
         {
-          "name": "width",
-          "type": "*",
-          "links": []
-        },
-        {
-          "name": "height",
+          "name": "images",
           "type": "*",
           "links": []
         }
       ],
       "widgets_values": [
-        "1:1 (Square)",
-        4.0,
-        16,
-        null
-      ],
-      "title": "Qwen 2.1 · PostCFG strict + Kitchen"
+        "relay_attn/qwen_postcfg"
+      ]
     },
     {
-      "id": "59",
-      "type": "CLIPLoader",
+      "id": "postcfg",
+      "type": "PostCFGCachePatch",
       "pos": [
         0,
         520
@@ -386,142 +367,6 @@
       "flags": {},
       "order": 10,
       "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "name": "CLIP",
-          "type": "*",
-          "links": [
-            2,
-            10
-          ]
-        }
-      ],
-      "widgets_values": [
-        "qwen3vl_8b_int8_convrot.safetensors",
-        "qwen_image",
-        "default"
-      ],
-      "title": "Qwen 2.1 · PostCFG strict + Kitchen"
-    },
-    {
-      "id": "60",
-      "type": "VAELoader",
-      "pos": [
-        460,
-        520
-      ],
-      "size": [
-        360,
-        180
-      ],
-      "flags": {},
-      "order": 11,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "name": "VAE",
-          "type": "*",
-          "links": [
-            8
-          ]
-        }
-      ],
-      "widgets_values": [
-        "texture_fix_vae_for_qwen_image_2.1_bf16.safetensors"
-      ],
-      "title": "Qwen 2.1 · PostCFG strict + Kitchen"
-    },
-    {
-      "id": "61",
-      "type": "EmptyFlux2LatentImage",
-      "pos": [
-        920,
-        520
-      ],
-      "size": [
-        360,
-        180
-      ],
-      "flags": {},
-      "order": 12,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "name": "LATENT",
-          "type": "*",
-          "links": [
-            6
-          ]
-        }
-      ],
-      "widgets_values": [
-        [
-          "58",
-          0
-        ],
-        [
-          "58",
-          1
-        ],
-        1
-      ],
-      "title": "Qwen 2.1 · PostCFG strict + Kitchen"
-    },
-    {
-      "id": "219",
-      "type": "CLIPTextEncode",
-      "pos": [
-        1380,
-        520
-      ],
-      "size": [
-        360,
-        180
-      ],
-      "flags": {},
-      "order": 13,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "text",
-          "type": "*",
-          "link": null
-        },
-        {
-          "name": "clip",
-          "type": "*",
-          "link": 10
-        }
-      ],
-      "outputs": [
-        {
-          "name": "CONDITIONING",
-          "type": "*",
-          "links": [
-            5
-          ]
-        }
-      ],
-      "widgets_values": [],
-      "title": "Qwen 2.1 · PostCFG strict + Kitchen"
-    },
-    {
-      "id": "224",
-      "type": "ModelAttentionBackend",
-      "pos": [
-        1840,
-        520
-      ],
-      "size": [
-        360,
-        180
-      ],
-      "flags": {},
-      "order": 14,
-      "mode": 0,
       "inputs": [
         {
           "name": "model",
@@ -531,46 +376,10 @@
       ],
       "outputs": [
         {
-          "name": "model",
-          "type": "*",
-          "links": [
-            3,
-            13
-          ]
-        }
-      ],
-      "widgets_values": [
-        "comfy kitchen attention"
-      ],
-      "title": "Qwen 2.1 · PostCFG strict + Kitchen"
-    },
-    {
-      "id": "postcfg",
-      "type": "PostCFGCachePatch",
-      "pos": [
-        0,
-        780
-      ],
-      "size": [
-        360,
-        180
-      ],
-      "flags": {},
-      "order": 15,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "model",
-          "type": "*",
-          "link": 12
-        }
-      ],
-      "outputs": [
-        {
           "name": "MODEL",
           "type": "*",
           "links": [
-            11
+            9
           ]
         }
       ],
@@ -586,209 +395,96 @@
         2,
         1,
         0.25
-      ],
-      "title": "Qwen 2.1 · PostCFG strict + Kitchen"
-    },
-    {
-      "id": "pstats",
-      "type": "PostCFGCacheStats",
-      "pos": [
-        460,
-        780
-      ],
-      "size": [
-        360,
-        180
-      ],
-      "flags": {},
-      "order": 16,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "model",
-          "type": "*",
-          "link": 13
-        },
-        {
-          "name": "after_sampling",
-          "type": "*",
-          "link": 14
-        }
-      ],
-      "outputs": [
-        {
-          "name": "INT",
-          "type": "*",
-          "links": []
-        },
-        {
-          "name": "INT",
-          "type": "*",
-          "links": []
-        },
-        {
-          "name": "INT",
-          "type": "*",
-          "links": []
-        },
-        {
-          "name": "FLOAT",
-          "type": "*",
-          "links": []
-        },
-        {
-          "name": "STRING",
-          "type": "*",
-          "links": []
-        }
-      ],
-      "widgets_values": [
-        false
-      ],
-      "title": "Qwen 2.1 · PostCFG strict + Kitchen"
-    },
-    {
-      "id": "pshow",
-      "type": "WASDisplayAny",
-      "pos": [
-        920,
-        780
-      ],
-      "size": [
-        360,
-        180
-      ],
-      "flags": {},
-      "order": 17,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "name": "value",
-          "type": "*",
-          "links": []
-        }
-      ],
-      "widgets_values": [
-        [
-          "pstats",
-          4
-        ]
-      ],
-      "title": "Qwen 2.1 · PostCFG strict + Kitchen"
+      ]
     }
   ],
   "links": [
     [
       1,
-      "51",
+      "6",
       0,
-      "49",
+      "3",
       0,
       "*"
     ],
     [
       2,
-      "59",
+      "6",
       0,
-      "49",
-      1,
+      "5",
+      0,
       "*"
     ],
     [
       3,
-      "224",
+      "100",
       0,
-      "50",
+      "8",
       0,
       "*"
     ],
     [
       4,
-      "49",
+      "5",
       0,
-      "50",
+      "8",
       1,
       "*"
     ],
     [
       5,
-      "219",
+      "3",
       0,
-      "50",
+      "8",
       2,
       "*"
     ],
     [
       6,
-      "61",
+      "1",
       0,
-      "50",
+      "8",
       3,
       "*"
     ],
     [
       7,
-      "50",
+      "8",
       0,
-      "53",
+      "11",
       0,
       "*"
     ],
     [
       8,
-      "60",
+      "2",
       0,
-      "53",
+      "11",
       1,
       "*"
     ],
     [
       9,
-      "53",
+      "postcfg",
       0,
-      "57",
+      "100",
       0,
       "*"
     ],
     [
       10,
-      "59",
+      "11",
       0,
-      "219",
-      1,
+      "101",
+      0,
       "*"
     ],
     [
       11,
-      "postcfg",
-      0,
-      "224",
-      0,
-      "*"
-    ],
-    [
-      12,
-      "48",
+      "10",
       0,
       "postcfg",
       0,
-      "*"
-    ],
-    [
-      13,
-      "224",
-      0,
-      "pstats",
-      0,
-      "*"
-    ],
-    [
-      14,
-      "50",
-      0,
-      "pstats",
-      1,
       "*"
     ]
   ],
