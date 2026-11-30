@@ -19,6 +19,8 @@ nul
 tests/
 tools/
 docs/
+AGENTS.md
+CONTRIBUTING.md
 CHANGES.md
 CODE_OF_CONDUCT.md
 SECURITY.md
