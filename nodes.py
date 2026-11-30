@@ -892,12 +892,12 @@ class PostCFGCachePatch:
                 "predict_space": (["denoised", "velocity", "residual"],),
                 "order": ("INT", {"default": 2, "min": 0, "max": 2, "step": 1}),
                 "gamma": ("FLOAT", {"default": 0.75, "min": 0.0, "max": 1.0, "step": 0.05}),
-                "reuse_threshold": ("FLOAT", {"default": 0.20, "min": 0.0, "max": 1.0, "step": 0.01}),
+                "reuse_threshold": ("FLOAT", {"default": 0.12, "min": 0.0, "max": 1.0, "step": 0.01}),
                 "start_percent": ("FLOAT", {"default": 0.15, "min": 0.0, "max": 0.9, "step": 0.05}),
                 "end_percent": ("FLOAT", {"default": 0.95, "min": 0.1, "max": 1.0, "step": 0.05}),
-                "warmup_steps": ("INT", {"default": 4, "min": 0, "max": 12, "step": 1}),
+                "warmup_steps": ("INT", {"default": 5, "min": 0, "max": 12, "step": 1}),
                 "tail_exact_steps": ("INT", {"default": 2, "min": 0, "max": 10, "step": 1}),
-                "max_consecutive_skips": ("INT", {"default": 2, "min": 0, "max": 6, "step": 1}),
+                "max_consecutive_skips": ("INT", {"default": 1, "min": 0, "max": 6, "step": 1}),
                 "max_rel_delta": ("FLOAT", {"default": 0.25, "min": 0.0, "max": 1.0, "step": 0.05}),
             }
         }
