@@ -17,6 +17,9 @@ python tools/local_ci.py --require-all
 python tools/quality_gate.py REFERENCE.png CANDIDATE.png --track image
 ```
 
+## Registry tripwire 闸
+发布范围（git 跟踪文件减去 `.comfyignore`）里，运行时代码不得新增 `os.environ` 读取、`os.system`、`subprocess.run/Popen/call/check_*`、`eval/exec`、`shell=True`；`local_ci` 的 `registry-scan` 会忽略注释和字符串，并只识别真实调用。确需例外时，在 `tools/local_ci.py` 的 `REGISTRY_ALLOW` 写一条带理由的显式例外。历史踩坑：两处 `os.environ.get("H3_SPARK_CUSTOM_NODE_DIR")` 让 v1.0.0 被 Registry 标为 Flagged。
+
 ## 示例工作流真机门
 新增或修改 `examples/` 中的 UI/API 工作流，push 前必须完成一次真机最小分辨率验收：在活 ComfyUI 上以 512² 或同等最小分辨率实际排队，拿到 `execution_success`、输出图和 `runs/<name>.result.json`。静态 schema、UI smoke、docs-sync 只证明接线和文案，不替代真机执行。
 
