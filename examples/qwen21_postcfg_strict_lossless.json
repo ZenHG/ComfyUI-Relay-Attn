@@ -1,15 +1,15 @@
 {
   "id": "9d196f90-27fc-485e-a4b9-4343b49a0844",
   "revision": 0,
-  "last_node_id": 106,
-  "last_link_id": 16,
+  "last_node_id": 107,
+  "last_link_id": 18,
   "nodes": [
     {
       "id": 1,
       "type": "EmptyFlux2LatentImage",
       "pos": [
-        370,
-        540.0000032355194
+        -30,
+        280
       ],
       "size": [
         360,
@@ -87,7 +87,7 @@
       "type": "VAELoader",
       "pos": [
         -420,
-        540
+        20
       ],
       "size": [
         360,
@@ -139,8 +139,8 @@
       "id": 3,
       "type": "CLIPTextEncode",
       "pos": [
-        -20,
-        280
+        -30,
+        540
       ],
       "size": [
         360,
@@ -200,8 +200,8 @@
       "id": 5,
       "type": "CLIPTextEncode",
       "pos": [
-        -20,
-        20
+        -30,
+        800
       ],
       "size": [
         360,
@@ -341,8 +341,8 @@
       "id": 8,
       "type": "KSampler",
       "pos": [
-        1150,
-        20.000012942076864
+        750,
+        20
       ],
       "size": [
         360,
@@ -493,7 +493,7 @@
       "type": "UNETLoader",
       "pos": [
         -420,
-        20
+        540
       ],
       "size": [
         360,
@@ -558,8 +558,8 @@
       "id": 11,
       "type": "VAEDecode",
       "pos": [
-        1530,
-        19.999987057915178
+        1140,
+        20
       ],
       "size": [
         360,
@@ -610,8 +610,8 @@
       "id": 100,
       "type": "ModelAttentionBackend",
       "pos": [
-        760,
-        19.999996764479988
+        360,
+        20
       ],
       "size": [
         360,
@@ -626,7 +626,7 @@
           "localized_name": "model",
           "name": "model",
           "type": "MODEL",
-          "link": 9
+          "link": 18
         },
         {
           "label": "注意",
@@ -671,8 +671,8 @@
       "id": "postcfg",
       "type": "PostCFGCachePatch",
       "pos": [
-        370,
-        20.000003235519443
+        -30,
+        20
       ],
       "size": [
         360,
@@ -841,8 +841,8 @@
       "id": 102,
       "type": "ResolutionSelector",
       "pos": [
-        -20,
-        540
+        -420,
+        800
       ],
       "size": [
         360,
@@ -944,7 +944,7 @@
       "type": "SaveImage",
       "pos": [
         1530,
-        259.9999870579152
+        20
       ],
       "size": [
         360,
@@ -997,6 +997,122 @@
       "widgets_values_named": {
         "filename_prefix": "relay_attn/qwen_postcfg"
       }
+    },
+    {
+      "id": 107,
+      "type": "Lora Loader Stack (rgthree)",
+      "pos": [
+        -30,
+        1060
+      ],
+      "size": [
+        360,
+        220
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 17
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": null
+        },
+        {
+          "name": "lora_01",
+          "type": "COMBO",
+          "widget": {
+            "name": "lora_01"
+          },
+          "link": null
+        },
+        {
+          "name": "strength_01",
+          "type": "FLOAT",
+          "widget": {
+            "name": "strength_01"
+          },
+          "link": null
+        },
+        {
+          "name": "lora_02",
+          "type": "COMBO",
+          "widget": {
+            "name": "lora_02"
+          },
+          "link": null
+        },
+        {
+          "name": "strength_02",
+          "type": "FLOAT",
+          "widget": {
+            "name": "strength_02"
+          },
+          "link": null
+        },
+        {
+          "name": "lora_03",
+          "type": "COMBO",
+          "widget": {
+            "name": "lora_03"
+          },
+          "link": null
+        },
+        {
+          "name": "strength_03",
+          "type": "FLOAT",
+          "widget": {
+            "name": "strength_03"
+          },
+          "link": null
+        },
+        {
+          "name": "lora_04",
+          "type": "COMBO",
+          "widget": {
+            "name": "lora_04"
+          },
+          "link": null
+        },
+        {
+          "name": "strength_04",
+          "type": "FLOAT",
+          "widget": {
+            "name": "strength_04"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            17
+          ]
+        },
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": []
+        }
+      ],
+      "widgets_values": [
+        "None",
+        1.0,
+        "None",
+        1.0,
+        "None",
+        1.0,
+        "None",
+        1.0
+      ],
+      "title": "LoRA Stack (None / bypass)"
     }
   ],
   "links": [
@@ -1065,14 +1181,6 @@
       "*"
     ],
     [
-      9,
-      "postcfg",
-      0,
-      100,
-      0,
-      "*"
-    ],
-    [
       11,
       10,
       0,
@@ -1103,6 +1211,22 @@
       106,
       0,
       "IMAGE"
+    ],
+    [
+      17,
+      10,
+      0,
+      107,
+      0,
+      "MODEL"
+    ],
+    [
+      18,
+      107,
+      0,
+      100,
+      0,
+      "MODEL"
     ]
   ],
   "groups": [],

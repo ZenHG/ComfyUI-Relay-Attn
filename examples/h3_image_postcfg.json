@@ -110,33 +110,6 @@
       ]
     },
     {
-      "id": 1004,
-      "type": "RandomNoise",
-      "pos": [
-        -420,
-        1320
-      ],
-      "size": [
-        360,
-        180
-      ],
-      "flags": {},
-      "order": 4,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "name": "out",
-          "type": "*",
-          "links": []
-        }
-      ],
-      "widgets_values": [
-        20261130,
-        "fixed"
-      ]
-    },
-    {
       "id": 4,
       "type": "MiniMaxH3ImageConditioning",
       "pos": [
@@ -207,7 +180,7 @@
       "type": "PostCFGCachePatch",
       "pos": [
         -30,
-        280
+        540
       ],
       "size": [
         360,
@@ -246,44 +219,11 @@
       "title": "🚀 轨迹缓存·二阶"
     },
     {
-      "id": 1007,
-      "type": "LoraLoaderModelOnly",
-      "pos": [
-        360,
-        20
-      ],
-      "size": [
-        360,
-        180
-      ],
-      "flags": {},
-      "order": 7,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "model",
-          "type": "*",
-          "link": 4
-        }
-      ],
-      "outputs": [
-        {
-          "name": "out",
-          "type": "*",
-          "links": []
-        }
-      ],
-      "widgets_values": [
-        "KOOK-Minimax-H3-image-尘星.safetensors",
-        1.0
-      ]
-    },
-    {
       "id": 1008,
       "type": "ConditioningZeroOut",
       "pos": [
         360,
-        280
+        20
       ],
       "size": [
         360,
@@ -312,8 +252,8 @@
       "id": 5,
       "type": "ModelAttentionBackend",
       "pos": [
-        750,
-        20
+        -30,
+        280
       ],
       "size": [
         360,
@@ -326,7 +266,7 @@
         {
           "name": "model",
           "type": "*",
-          "link": 6
+          "link": 19
         }
       ],
       "outputs": [
@@ -344,7 +284,7 @@
       "id": 10,
       "type": "SamplerCustom",
       "pos": [
-        1530,
+        750,
         20
       ],
       "size": [
@@ -404,8 +344,8 @@
       "id": 1011,
       "type": "BasicScheduler",
       "pos": [
-        1140,
-        20
+        360,
+        280
       ],
       "size": [
         360,
@@ -438,7 +378,7 @@
       "id": 11,
       "type": "VAEDecodeTiled",
       "pos": [
-        1920,
+        1140,
         20
       ],
       "size": [
@@ -478,7 +418,7 @@
       "id": 12,
       "type": "SaveImage",
       "pos": [
-        2310,
+        1530,
         20
       ],
       "size": [
@@ -564,6 +504,122 @@
         16
       ],
       "title": "分辨率"
+    },
+    {
+      "id": 1012,
+      "type": "Lora Loader Stack (rgthree)",
+      "pos": [
+        -420,
+        1320
+      ],
+      "size": [
+        360,
+        220
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 6
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": null
+        },
+        {
+          "name": "lora_01",
+          "type": "COMBO",
+          "widget": {
+            "name": "lora_01"
+          },
+          "link": null
+        },
+        {
+          "name": "strength_01",
+          "type": "FLOAT",
+          "widget": {
+            "name": "strength_01"
+          },
+          "link": null
+        },
+        {
+          "name": "lora_02",
+          "type": "COMBO",
+          "widget": {
+            "name": "lora_02"
+          },
+          "link": null
+        },
+        {
+          "name": "strength_02",
+          "type": "FLOAT",
+          "widget": {
+            "name": "strength_02"
+          },
+          "link": null
+        },
+        {
+          "name": "lora_03",
+          "type": "COMBO",
+          "widget": {
+            "name": "lora_03"
+          },
+          "link": null
+        },
+        {
+          "name": "strength_03",
+          "type": "FLOAT",
+          "widget": {
+            "name": "strength_03"
+          },
+          "link": null
+        },
+        {
+          "name": "lora_04",
+          "type": "COMBO",
+          "widget": {
+            "name": "lora_04"
+          },
+          "link": null
+        },
+        {
+          "name": "strength_04",
+          "type": "FLOAT",
+          "widget": {
+            "name": "strength_04"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            6
+          ]
+        },
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": []
+        }
+      ],
+      "widgets_values": [
+        "None",
+        1.0,
+        "None",
+        1.0,
+        "None",
+        1.0,
+        "None",
+        1.0
+      ],
+      "title": "LoRA Stack (None / bypass)"
     }
   ],
   "links": [
@@ -592,26 +648,10 @@
       "*"
     ],
     [
-      4,
-      1006,
-      0,
-      1007,
-      0,
-      "*"
-    ],
-    [
       5,
       4,
       0,
       1008,
-      0,
-      "*"
-    ],
-    [
-      6,
-      1007,
-      0,
-      5,
       0,
       "*"
     ],
@@ -710,12 +750,20 @@
       4,
       3,
       "INT"
+    ],
+    [
+      19,
+      1012,
+      0,
+      5,
+      0,
+      "MODEL"
     ]
   ],
   "groups": [],
   "config": {},
   "extra": {},
   "version": 0.4,
-  "last_node_id": 1011,
-  "last_link_id": 18
+  "last_node_id": 1012,
+  "last_link_id": 19
 }

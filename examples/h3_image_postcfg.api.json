@@ -21,14 +21,21 @@
     }
   },
   "lora": {
-    "class_type": "LoraLoaderModelOnly",
+    "class_type": "Lora Loader Stack (rgthree)",
     "inputs": {
       "model": [
         "postcfg",
         0
       ],
-      "lora_name": "KOOK-Minimax-H3-image-尘星.safetensors",
-      "strength_model": 1.0
+      "clip": null,
+      "lora_01": "None",
+      "strength_01": 1.0,
+      "lora_02": "None",
+      "strength_02": 1.0,
+      "lora_03": "None",
+      "strength_03": 1.0,
+      "lora_04": "None",
+      "strength_04": 1.0
     }
   },
   "5": {
@@ -106,7 +113,6 @@
         0
       ],
       "add_noise": true,
-      "noise_seed": 20261130,
       "cfg": 1.0,
       "positive": [
         "4",
@@ -127,7 +133,8 @@
       "latent_image": [
         "4",
         1
-      ]
+      ],
+      "noise_seed": 20261130
     }
   },
   "11": {

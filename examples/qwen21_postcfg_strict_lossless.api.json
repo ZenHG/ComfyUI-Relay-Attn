@@ -99,7 +99,7 @@
     "inputs": {
       "attention": "comfy kitchen attention",
       "model": [
-        "postcfg",
+        "lora",
         0
       ]
     }
@@ -140,6 +140,24 @@
       "aspect_ratio": "16:9 (Widescreen)",
       "megapixels": 2.0,
       "multiple": 16
+    }
+  },
+  "lora": {
+    "class_type": "Lora Loader Stack (rgthree)",
+    "inputs": {
+      "model": [
+        "10",
+        0
+      ],
+      "clip": null,
+      "lora_01": "None",
+      "strength_01": 1.0,
+      "lora_02": "None",
+      "strength_02": 1.0,
+      "lora_03": "None",
+      "strength_03": 1.0,
+      "lora_04": "None",
+      "strength_04": 1.0
     }
   }
 }

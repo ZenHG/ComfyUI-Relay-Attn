@@ -249,7 +249,7 @@
         {
           "name": "model",
           "type": "*",
-          "link": 4
+          "link": 15
         }
       ],
       "outputs": [
@@ -468,6 +468,122 @@
         16
       ],
       "title": "分辨率"
+    },
+    {
+      "id": 105,
+      "type": "Lora Loader Stack (rgthree)",
+      "pos": [
+        -30,
+        1060
+      ],
+      "size": [
+        360,
+        220
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 4,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 14
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": null
+        },
+        {
+          "name": "lora_01",
+          "type": "COMBO",
+          "widget": {
+            "name": "lora_01"
+          },
+          "link": null
+        },
+        {
+          "name": "strength_01",
+          "type": "FLOAT",
+          "widget": {
+            "name": "strength_01"
+          },
+          "link": null
+        },
+        {
+          "name": "lora_02",
+          "type": "COMBO",
+          "widget": {
+            "name": "lora_02"
+          },
+          "link": null
+        },
+        {
+          "name": "strength_02",
+          "type": "FLOAT",
+          "widget": {
+            "name": "strength_02"
+          },
+          "link": null
+        },
+        {
+          "name": "lora_03",
+          "type": "COMBO",
+          "widget": {
+            "name": "lora_03"
+          },
+          "link": null
+        },
+        {
+          "name": "strength_03",
+          "type": "FLOAT",
+          "widget": {
+            "name": "strength_03"
+          },
+          "link": null
+        },
+        {
+          "name": "lora_04",
+          "type": "COMBO",
+          "widget": {
+            "name": "lora_04"
+          },
+          "link": null
+        },
+        {
+          "name": "strength_04",
+          "type": "FLOAT",
+          "widget": {
+            "name": "strength_04"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            14
+          ]
+        },
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": []
+        }
+      ],
+      "widgets_values": [
+        "None",
+        1.0,
+        "None",
+        1.0,
+        "None",
+        1.0,
+        "None",
+        1.0
+      ],
+      "title": "LoRA Stack (None / bypass)"
     }
   ],
   "links": [
@@ -492,14 +608,6 @@
       10,
       0,
       7,
-      0,
-      "*"
-    ],
-    [
-      4,
-      7,
-      0,
-      100,
       0,
       "*"
     ],
@@ -574,12 +682,28 @@
       1,
       1,
       "INT"
+    ],
+    [
+      14,
+      10,
+      0,
+      105,
+      0,
+      "MODEL"
+    ],
+    [
+      15,
+      105,
+      0,
+      100,
+      0,
+      "MODEL"
     ]
   ],
   "groups": [],
   "config": {},
   "extra": {},
   "version": 0.4,
-  "last_node_id": 102,
-  "last_link_id": 13
+  "last_node_id": 105,
+  "last_link_id": 15
 }
