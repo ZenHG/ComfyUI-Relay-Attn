@@ -1,0 +1,281 @@
+{
+  "45": {
+    "inputs": {
+      "value": ""
+    },
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "Text (User Prompt)",
+      "cnr_id": "comfy-core",
+      "ver": "0.42.0"
+    }
+  },
+  "46": {
+    "inputs": {
+      "value": "{\"rewritten_prompt\": \"The image shows a single realistic, close-up portrait of a young adult man seated in a dark leather armchair. He has medium olive-toned skin, dark wavy hair with natural volume, thick eyebrows, brown eyes, and short facial hair forming a trimmed beard and mustache. His expression is serious and contemplative, with his gaze directed off to the viewer’s left rather than toward the camera. He wears a dark charcoal button-up shirt with a soft matte fabric texture, visible seams, a chest pocket, and dark buttons. His posture is relaxed but pensive: one arm rests along the chair arm, while the other hand is raised near his mouth, with fingers touching his chin and lips in a thinking gesture. The chair is dark brown or black leather with rounded arms, visible creases, and a slightly glossy worn surface. The background is softly blurred, suggesting an indoor room with warm ambient lighting. On the left side, a wooden bookshelf holds several upright books and a small potted plant; the objects are out of focus and partially obscured by depth of field. Behind the subject, a framed picture hangs on a beige wall, and near the upper-right background there is a warm glowing lamp or candle-like light source. The overall palette is subdued and cinematic, dominated by dark charcoal, warm brown, beige, and soft amber tones. The photograph uses shallow depth of field, naturalistic lighting, and a close portrait composition, with the man occupying most of the frame and the background elements serving as atmospheric context.\", \"wh_ratio\": \"2:3\"}"
+    },
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "Text (System prompt)",
+      "cnr_id": "comfy-core",
+      "ver": "0.42.0"
+    }
+  },
+  "48": {
+    "inputs": {
+      "unet_name": "qwen_image_2.1_int8_convrot.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "UNet加载器",
+      "cnr_id": "comfy-core",
+      "ver": "0.42.0"
+    }
+  },
+  "49": {
+    "inputs": {
+      "text": [
+        "51",
+        0
+      ],
+      "clip": [
+        "59",
+        0
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "Positive Prompt",
+      "cnr_id": "comfy-core",
+      "ver": "0.42.0"
+    }
+  },
+  "50": {
+    "inputs": {
+      "seed": 884240060886623,
+      "steps": 25,
+      "cfg": 3.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1.0,
+      "model": [
+        "224",
+        0
+      ],
+      "positive": [
+        "49",
+        0
+      ],
+      "negative": [
+        "219",
+        0
+      ],
+      "latent_image": [
+        "61",
+        0
+      ]
+    },
+    "class_type": "KSampler",
+    "_meta": {
+      "title": "K采样器",
+      "cnr_id": "comfy-core",
+      "ver": "0.42.0"
+    }
+  },
+  "51": {
+    "inputs": {
+      "source": [
+        "52",
+        0
+      ]
+    },
+    "class_type": "PreviewAny",
+    "_meta": {
+      "title": "Preview as Text (final prompt)",
+      "cnr_id": "comfy-core",
+      "ver": "0.42.0"
+    }
+  },
+  "52": {
+    "inputs": {
+      "switch": false,
+      "on_false": [
+        "45",
+        0
+      ],
+      "on_true": [
+        "46",
+        0
+      ]
+    },
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "切换",
+      "cnr_id": "comfy-core",
+      "ver": "0.42.0"
+    }
+  },
+  "53": {
+    "inputs": {
+      "samples": [
+        "50",
+        0
+      ],
+      "vae": [
+        "60",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "VAE解码",
+      "cnr_id": "comfy-core",
+      "ver": "0.42.0"
+    }
+  },
+  "57": {
+    "inputs": {
+      "filename_prefix": "relay_attn/qwen_postcfg_strict",
+      "images": [
+        "53",
+        0
+      ]
+    },
+    "class_type": "SaveImage",
+    "_meta": {
+      "title": "保存图像",
+      "cnr_id": "comfy-core",
+      "ver": "0.42.0"
+    }
+  },
+  "58": {
+    "inputs": {
+      "aspect_ratio": "1:1 (Square)",
+      "megapixels": 4.0,
+      "multiple": 16
+    },
+    "class_type": "ResolutionSelector",
+    "_meta": {
+      "title": "分辨率选择器",
+      "cnr_id": "comfy-core",
+      "ver": "0.42.0"
+    }
+  },
+  "59": {
+    "inputs": {
+      "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+      "type": "qwen_image",
+      "device": "default"
+    },
+    "class_type": "CLIPLoader",
+    "_meta": {
+      "title": "加载CLIP",
+      "cnr_id": "comfy-core",
+      "ver": "0.42.0"
+    }
+  },
+  "60": {
+    "inputs": {
+      "vae_name": "texture_fix_vae_for_qwen_image_2.1_bf16.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "加载VAE",
+      "cnr_id": "comfy-core",
+      "ver": "0.42.0"
+    }
+  },
+  "61": {
+    "inputs": {
+      "width": [
+        "58",
+        0
+      ],
+      "height": [
+        "58",
+        1
+      ],
+      "batch_size": 1
+    },
+    "class_type": "EmptyFlux2LatentImage",
+    "_meta": {
+      "title": "空Latent图像（Flux2）",
+      "cnr_id": "comfy-core",
+      "ver": "0.42.0"
+    }
+  },
+  "219": {
+    "inputs": {
+      "text": "",
+      "clip": [
+        "59",
+        0
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "Negative Prompt (empty = reference default)",
+      "cnr_id": "comfy-core",
+      "ver": "0.42.0"
+    }
+  },
+  "224": {
+    "inputs": {
+      "attention": "comfy kitchen attention",
+      "model": [
+        "postcfg",
+        0
+      ]
+    },
+    "class_type": "ModelAttentionBackend",
+    "_meta": {
+      "title": "Qwen 4K LoRA Relay DFA",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.0"
+    }
+  },
+  "postcfg": {
+    "class_type": "PostCFGCachePatch",
+    "inputs": {
+      "model": [
+        "48",
+        0
+      ],
+      "preset": "strict_lossless",
+      "predict_space": "denoised",
+      "order": 2,
+      "gamma": 0.75,
+      "reuse_threshold": 0.12,
+      "start_percent": 0.15,
+      "end_percent": 0.95,
+      "warmup_steps": 5,
+      "tail_exact_steps": 2,
+      "max_consecutive_skips": 1,
+      "max_rel_delta": 0.25
+    }
+  },
+  "pstats": {
+    "class_type": "PostCFGCacheStats",
+    "inputs": {
+      "model": [
+        "224",
+        0
+      ],
+      "reset": false,
+      "after_sampling": [
+        "50",
+        0
+      ]
+    }
+  },
+  "pshow": {
+    "class_type": "WASDisplayAny",
+    "inputs": {
+      "value": [
+        "pstats",
+        4
+      ]
+    }
+  }
+}

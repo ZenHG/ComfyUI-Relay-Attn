@@ -31,6 +31,7 @@ Relay-Attn 是 ComfyUI 协同加速节点包：轨迹缓存跳过整个去噪步
 | `moss_postcfg_fast_turbo` | MOSS 感知提速 |
 | `moss_ditfastattn_window_sparse` | 稀疏 attention 预览 |
 | `h3_image_postcfg` | H3-Image LCM 6-step + Kitchen 速度预览；严格质量门未过 |
+| `qwen21_postcfg_strict_lossless` | Qwen 2.1 2K/25-step + PostCFG strict + Kitchen |
 
 模型前置：MOSS 示例需 MOSSImage R4、Qwen3.5 text encoder、Flux2 VAE；H3-Image 示例需 MiniMax H3 Image 模型、CLIP、VAE 与 Kitchen。
 

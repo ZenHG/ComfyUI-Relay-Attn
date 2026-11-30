@@ -31,6 +31,7 @@ Relay-Attn is a ComfyUI acceleration pack with two orthogonal axes: trajectory c
 | `moss_postcfg_fast_turbo` | MOSS perceptual speed mode |
 | `moss_ditfastattn_window_sparse` | Sparse-attention preview |
 | `h3_image_postcfg` | H3-Image LCM 6-step + Kitchen speed preview; strict quality gate not passed |
+| `qwen21_postcfg_strict_lossless` | Qwen 2.1 2K/25-step + PostCFG strict + Kitchen |
 
 Model prerequisites: MOSS examples need MOSSImage R4, Qwen3.5 text encoder, and Flux2 VAE. H3-Image examples need the MiniMax H3 Image model, CLIP, VAE, and Kitchen.
 
