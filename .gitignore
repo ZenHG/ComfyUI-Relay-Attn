@@ -5,6 +5,8 @@ __pycache__/
 .mypy_cache/
 runs/
 artifacts/
+examples/h3_video_reblock_postcfg/
+examples/h3_video_selflift/
 node.zip
 .comfyui_path
 *.mp4
