@@ -9,7 +9,7 @@
       "type": "EmptyFlux2LatentImage",
       "pos": [
         -30,
-        280
+        360
       ],
       "size": [
         360,
@@ -140,7 +140,7 @@
       "type": "CLIPTextEncode",
       "pos": [
         -30,
-        540
+        700
       ],
       "size": [
         360,
@@ -201,7 +201,7 @@
       "type": "CLIPTextEncode",
       "pos": [
         -30,
-        800
+        1040
       ],
       "size": [
         360,
@@ -262,7 +262,7 @@
       "type": "CLIPLoader",
       "pos": [
         -420,
-        280
+        360
       ],
       "size": [
         360,
@@ -493,7 +493,7 @@
       "type": "UNETLoader",
       "pos": [
         -420,
-        540
+        700
       ],
       "size": [
         360,
@@ -842,7 +842,7 @@
       "type": "ResolutionSelector",
       "pos": [
         -420,
-        800
+        1040
       ],
       "size": [
         360,
@@ -1003,7 +1003,7 @@
       "type": "Lora Loader Stack (rgthree)",
       "pos": [
         -30,
-        1060
+        1380
       ],
       "size": [
         360,
