@@ -77,7 +77,7 @@ LPIPS ≤ 0.02
 
 - MOSS 1024²：`strict_lossless` 1.23×，3 seed 三线全过；`fast_turbo` 1.51×，快于原生 LazyCache。
 - H3-Image 4K：Kitchen 1.11×、FA4 0.83×；Kitchen+PostCFG 1.55×，Sol/Sparge+PostCFG 1.46–1.50× / 1.39–1.44×，但严格质量均 FAIL。
-- Qwen 2.1 4K（用户可用配方）：Kitchen 相对 SDPA 1.50×；PostCFG strict/custom 1.05×（4-step 0 跳步）；Relay DiTFastAttn 因 GQA 无法走 sparse，0.98×；ResolutionGate 1.04×。此负载下 Kitchen 是主收益。
+- Qwen 2.1：4-step LoRA 配方下 Kitchen 相对 SDPA 1.50×，我们的节点增量很小；25-step/无 LoRA 下 PostCFG strict + Kitchen 相对 SDPA 在 2K 达 2.41×、4K 达 3.05×，相对 Kitchen 过严格门，但相对 SDPA 不过门。
 - ProgressiveLift、M2A/Reblock/Anchor/StaticKV 等研究节点为 `DEV_ONLY + EXPERIMENTAL`。
 - H3-Image seed sweep 复用同一 conditioning 分支，避免重复 VL 编码；`--cache-none` 只用于基准。
 
