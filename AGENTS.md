@@ -8,7 +8,7 @@
 2. **改节点参数 = 四处一起动**：`nodes.py` 的 `INPUT_TYPES()` · `README.md`/`README_ZH.md` · 示例 api · 重跑相关生成脚本。新 widget 只能加末尾。
 3. **core/ 与热路径零模型名、零同步**：`core/*.py` 不许出现模型名（minimax/h3/moss/qwen/wan/spark/slg/easycache/lazycache），非 `*_cold` 函数不许 `.item()/.cpu()/.tolist()/unique/equal`。有全局红线测试守着。
 4. **Registry tripwire**：发布范围代码避免 `os.environ` 读取、`os.system`、`subprocess.*`、`eval/exec`、`shell=True`；`registry-scan` 忽略注释/字符串，例外必须写进 `REGISTRY_ALLOW` 并说明。
-5. **示例改动**：新增/修改 `examples/` 工作流后，先在活 ComfyUI 上以 512² 真机跑通，留存 result；静态机检不替代真机执行。
+5. **示例改动**：仅在新增/修改 `examples/` 工作流或画布布局时，先在活 ComfyUI 上以 512² 真机跑通，留存 result；纯文档提交不重复 GPU 测试，静态机检不替代真机执行。
 6. **交 PR 最小集**：`tools/local_ci.py --require-all` + 相关质量门（`tools/quality_gate.py`）。
 7. **三禁令**：别给闸接管道（`| tail` 吃退出码）；别把「SKIP/没跑」写成「通过」；别留未跟踪文件。
 
@@ -19,7 +19,7 @@
 | `core/*.py` | 全量 unittest（含红线测试 test_m2a_block_sparse / test_m2a_consolidated / test_hicache 等全局扫描）|
 | `nodes.py` INPUT_TYPES | 全量 unittest + 重启宿主确认节点加载 |
 | 采样/缓存逻辑 | 同进程 ABA + quality_gate（SSIM/PSNR/LPIPS）|
-| `examples/*.json` | 512² 真机排队成功 + result.json；schema / UI smoke 只是附加门 |
+| `examples/*.json` | 仅在示例内容/布局变更时：512² 真机排队成功 + result.json；schema / 重叠 / UI smoke 是附加门。无变更的纯文档提交不重复 GPU 测试 |
 | 发布范围代码 | `tools/local_ci.py --require-all` 的 `registry-scan` PASS |
 
 ## 2 · 目录

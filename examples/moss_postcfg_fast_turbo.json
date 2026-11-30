@@ -50,7 +50,7 @@
       "type": "UNETLoader",
       "pos": [
         -420,
-        540
+        580
       ],
       "size": [
         360,
@@ -103,7 +103,7 @@
       "type": "CLIPLoader",
       "pos": [
         -420,
-        280
+        300
       ],
       "size": [
         360,
@@ -131,7 +131,7 @@
       "type": "CLIPTextEncode",
       "pos": [
         -30,
-        280
+        300
       ],
       "size": [
         360,
@@ -163,7 +163,7 @@
       "type": "CLIPTextEncode",
       "pos": [
         -30,
-        540
+        580
       ],
       "size": [
         360,
@@ -195,7 +195,7 @@
       "type": "PostCFGCachePatch",
       "pos": [
         -30,
-        800
+        860
       ],
       "size": [
         360,
@@ -273,7 +273,7 @@
       "type": "ModelAttentionBackend",
       "pos": [
         360,
-        280
+        300
       ],
       "size": [
         360,
@@ -425,7 +425,7 @@
       "type": "ResolutionSelector",
       "pos": [
         -420,
-        800
+        860
       ],
       "size": [
         360,
@@ -484,7 +484,7 @@
       "type": "Lora Loader Stack (rgthree)",
       "pos": [
         -30,
-        1060
+        1400
       ],
       "size": [
         360,
