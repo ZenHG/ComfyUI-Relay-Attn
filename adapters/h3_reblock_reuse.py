@@ -17,7 +17,6 @@ from contextlib import contextmanager
 import contextvars
 from dataclasses import dataclass
 import importlib.util
-import os
 from pathlib import Path
 import sys
 from typing import Any, Callable
@@ -57,9 +56,6 @@ class _ActiveReuseSession:
 
 def _candidate_spark_node_dirs() -> list[Path]:
     candidates: list[Path] = []
-    env_dir = os.environ.get("H3_SPARK_CUSTOM_NODE_DIR", "").strip()
-    if env_dir:
-        candidates.append(Path(env_dir))
     try:
         import folder_paths
 

@@ -15,7 +15,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 import importlib
 import importlib.util
-import os
 from pathlib import Path
 import sys
 import types
@@ -57,10 +56,6 @@ _REBLOCK_RUNTIME_CACHE: tuple[Any, Any, Any, Callable[..., Any]] | None = None
 def _candidate_spark_node_dirs() -> list[Path]:
     """Locate sibling ComfyUI-Spark-H3 without penetrating Windows NTFS junctions."""
     candidates: list[Path] = []
-    env_dir = os.environ.get("H3_SPARK_CUSTOM_NODE_DIR", "").strip()
-    if env_dir:
-        candidates.append(Path(env_dir))
-
     try:
         import folder_paths
 
