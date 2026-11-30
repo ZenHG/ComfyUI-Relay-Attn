@@ -71,13 +71,13 @@ PSNR ≥ 36 dB
 LPIPS ≤ 0.02
 ```
 
-运行时 probe 只是中间误差门，不能替代最终 same-seed 图像 A/B。
+运行时 probe 只是中间误差门，不能替代最终 same-seed 图像 A/B。任何倍率都必须写明参考基线：相对量化后端 PASS 不等于相对 SDPA PASS。
 
 ## V1.0 边界
 
 - MOSS 1024²：`strict_lossless` 1.23×，3 seed 三线全过；`fast_turbo` 1.51×，快于原生 LazyCache。
 - H3-Image 4K：Kitchen 1.11×、FA4 0.83×；Kitchen+PostCFG 1.55×，Sol/Sparge+PostCFG 1.46–1.50× / 1.39–1.44×，但严格质量均 FAIL。
-- Qwen 2.1：4-step LoRA 配方下 Kitchen 相对 SDPA 1.50×，我们的节点增量很小；25-step/无 LoRA 下 PostCFG strict + Kitchen 相对 SDPA 在 2K 达 2.41×、4K 达 3.05×，相对 Kitchen 过严格门，但相对 SDPA 不过门。
+- Qwen 2.1：4-step LoRA 配方下 Kitchen 相对 SDPA 1.50×，我们的节点增量很小；25-step/无 LoRA 下 PostCFG strict + Kitchen 相对 SDPA 在 2K 达 2.41×、4K 达 3.05×，**相对 Kitchen 过严格门，相对 SDPA 不过门**（Kitchen 本身改像素）。fast 档仅 preview。
 - ProgressiveLift、M2A/Reblock/Anchor/StaticKV 等研究节点为 `DEV_ONLY + EXPERIMENTAL`。
 - H3-Image seed sweep 复用同一 conditioning 分支，避免重复 VL 编码；`--cache-none` 只用于基准。
 
@@ -91,5 +91,7 @@ LPIPS ≤ 0.02
 | H3-Image 4K / 6-step | Sol + PostCFG | 1.46–1.50× | FAIL |
 | H3-Image 4K / 6-step | Sparge + PostCFG | 1.39–1.44× | FAIL |
 | H3-Image 4K / 6-step | Kitchen + PostCFG | 1.55× | FAIL |
+| Qwen 2.1 2K / 25-step | PostCFG strict + Kitchen | 2.41× vs SDPA | 相对 Kitchen PASS / 相对 SDPA FAIL |
+| Qwen 2.1 4K / 25-step | PostCFG strict + Kitchen | 3.05× vs SDPA | 相对 Kitchen PASS / 相对 SDPA FAIL |
 
 详细参数、校准说明和负结果保存在本地开发文档，不随节点包分发。

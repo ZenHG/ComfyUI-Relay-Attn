@@ -71,13 +71,13 @@ PSNR ≥ 36 dB
 LPIPS ≤ 0.02
 ```
 
-Runtime probes are intermediate error gates; they do not replace final same-seed image A/B validation.
+Runtime probes are intermediate error gates; they do not replace final same-seed image A/B validation. Always state the reference baseline: PASS vs a quantized backend is not PASS vs SDPA.
 
 ## V1.0 boundaries
 
 - MOSS 1024²: `strict_lossless` reaches 1.23× and passes all three gates across three seeds; `fast_turbo` reaches 1.51× and beats native LazyCache.
 - H3-Image 4K: Kitchen 1.11×, FA4 0.83×. Kitchen+PostCFG reaches 1.55× and Sol/Sparge+PostCFG reach 1.46–1.50× / 1.39–1.44×, but all fail the strict quality gate.
-- Qwen 2.1: on the 4-step LoRA recipe, Kitchen is 1.50× vs SDPA and our nodes add little. On a 25-step/no-LoRA recipe, PostCFG strict + Kitchen reaches 2.41× at 2K and 3.05× at 4K vs SDPA; strict passes the strict gate vs Kitchen but not vs SDPA, because Kitchen itself changes pixels.
+- Qwen 2.1: on the 4-step LoRA recipe, Kitchen is 1.50× vs SDPA and our nodes add little. On a 25-step/no-LoRA recipe, PostCFG strict + Kitchen reaches 2.41× at 2K and 3.05× at 4K vs SDPA; it passes the strict gate **vs Kitchen** but not **vs SDPA**, because Kitchen itself changes pixels. Fast preset is preview-only.
 - ProgressiveLift, M2A/Reblock/Anchor/StaticKV, and related research nodes are `DEV_ONLY + EXPERIMENTAL`.
 - H3-Image seed sweeps should reuse one conditioning branch to avoid repeated VL encoding; use `--cache-none` only for benchmarks.
 
@@ -91,5 +91,7 @@ Runtime probes are intermediate error gates; they do not replace final same-seed
 | H3-Image 4K / 6-step | Sol + PostCFG | 1.46–1.50× | FAIL |
 | H3-Image 4K / 6-step | Sparge + PostCFG | 1.39–1.44× | FAIL |
 | H3-Image 4K / 6-step | Kitchen + PostCFG | 1.55× | FAIL |
+| Qwen 2.1 2K / 25-step | PostCFG strict + Kitchen | 2.41× vs SDPA | PASS vs Kitchen / FAIL vs SDPA |
+| Qwen 2.1 4K / 25-step | PostCFG strict + Kitchen | 3.05× vs SDPA | PASS vs Kitchen / FAIL vs SDPA |
 
 Detailed parameters, calibration notes, and negative results are kept in local development documents and are not shipped with the node package.
