@@ -8,7 +8,7 @@ Relay-Attn is a ComfyUI acceleration pack with two orthogonal axes: trajectory c
 
 | Item | Value |
 |---|---|
-| Version | `1.0.1` (V1.0.1) |
+| Version | `1.1.0` (V1.1.0) |
 | Repository | https://github.com/ZenHG/ComfyUI-Relay-Attn |
 | Registry id | `relay-attn` |
 | Registry | https://registry.comfy.org/nodes/relay-attn |
@@ -76,7 +76,7 @@ LPIPS ≤ 0.02
 
 Runtime probes are intermediate error gates; they do not replace final same-seed image A/B validation. Always state the reference baseline: PASS vs a quantized backend is not PASS vs SDPA.
 
-## V1.0.1 boundaries
+## V1.1.0 boundaries
 
 - MOSS 1024²: `strict_lossless` reaches 1.23× and passes all three gates across three seeds; `fast_turbo` reaches 1.51× and beats native LazyCache.
 - H3-Image 4K: Kitchen 1.11×, FA4 0.83×. Kitchen+PostCFG reaches 1.55× and Sol/Sparge+PostCFG reach 1.46–1.50× / 1.39–1.44×, but all fail the strict quality gate.

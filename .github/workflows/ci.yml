@@ -41,7 +41,7 @@ jobs:
           en = Path("README.md")
           zh = Path("README_ZH.md")
           assert heads(en) == heads(zh), "README heading structure diverged"
-          for token in ("1.0.1", "relay-attn", "ZenHG/ComfyUI-Relay-Attn", "assets/banner.png"):
+          for token in ("1.1.0", "relay-attn", "ZenHG/ComfyUI-Relay-Attn", "assets/banner.png"):
               assert token in en.read_text(encoding="utf-8") and token in zh.read_text(encoding="utf-8"), token
           for forbidden in ("AGENTS.md", "CONTRIBUTING.md", "tests/", "tools/", "runs/"):
               assert forbidden not in en.read_text(encoding="utf-8"), forbidden

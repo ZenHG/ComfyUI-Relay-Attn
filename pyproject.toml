@@ -3,7 +3,7 @@
 # 发布纪律：name = registry node id = 安装 URL，发布后不可改；官方 Best Practices 不要带 "ComfyUI"；license 只认 { file = ... }。
 [project]
 name = "relay-attn"
-version = "1.0.1"
+version = "1.1.0"
 description = "Model-agnostic ComfyUI accelerators: DiTFastAttn residual-window attention and PostCFGCache 2nd-order trajectory cache, with dev-only research nodes. Zero model names in core/hot path. MIT."
 readme = "README.md"
 requires-python = ">=3.10"

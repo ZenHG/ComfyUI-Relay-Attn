@@ -8,7 +8,7 @@ Relay-Attn 是 ComfyUI 协同加速节点包：轨迹缓存跳过整个去噪步
 
 | 项目 | 值 |
 |---|---|
-| 版本 | `1.0.1`（V1.0.1） |
+| 版本 | `1.1.0`（V1.1.0） |
 | 仓库 | https://github.com/ZenHG/ComfyUI-Relay-Attn |
 | Registry id | `relay-attn` |
 | Registry | https://registry.comfy.org/nodes/relay-attn |
@@ -76,7 +76,7 @@ LPIPS ≤ 0.02
 
 运行时 probe 只是中间误差门，不能替代最终 same-seed 图像 A/B。任何倍率都必须写明参考基线：相对量化后端 PASS 不等于相对 SDPA PASS。
 
-## V1.0.1 边界
+## V1.1.0 边界
 
 - MOSS 1024²：`strict_lossless` 1.23×，3 seed 三线全过；`fast_turbo` 1.51×，快于原生 LazyCache。
 - H3-Image 4K：Kitchen 1.11×、FA4 0.83×；Kitchen+PostCFG 1.55×，Sol/Sparge+PostCFG 1.46–1.50× / 1.39–1.44×，但严格质量均 FAIL。
