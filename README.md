@@ -32,7 +32,6 @@ Relay-Attn is a ComfyUI acceleration pack with two orthogonal axes: trajectory c
 | `moss_ditfastattn_window_sparse` | Sparse-attention preview |
 | `h3_image_postcfg` | H3-Image LCM 6-step + Kitchen speed preview; strict quality gate not passed |
 | `qwen21_postcfg_strict_lossless` | Qwen 2.1 2K/25-step + PostCFG strict + Kitchen |
-| `h3_video_reblock_postcfg/warmup1_postcfg_solprogressive` | H3 Video 8-step mainline: BlockSparse sol + SolProgressive + PostCFG + ChunkedQKVReuse (1A+1B) |
 
 Model prerequisites: MOSS examples need MOSSImage R4, Qwen3.5 text encoder, and Flux2 VAE. H3-Image examples need the MiniMax H3 Image model, CLIP, VAE, and Kitchen.
 
@@ -101,6 +100,7 @@ Runtime probes are intermediate error gates; they do not replace final same-seed
 | Qwen 2.1 4K / 25-step | PostCFG strict + Kitchen | 3.05× vs SDPA | PASS vs Kitchen / FAIL vs SDPA |
 
 Detailed parameters, calibration notes, and negative results are kept in local development documents and are not shipped with the node package.
+
 ## Acknowledgments
 Progressive-resolution sampling core in `lib/progressive_lift_sampler.py` and `core/progressive_lift.py` is adapted from the following first-hand works (see `LICENSES/`):
 - **Fresco** (CVPR 2026, MIT) — progressive-resolution sampling骨架, unified noise field. `LICENSES/Fresco.txt`

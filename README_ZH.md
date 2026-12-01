@@ -32,7 +32,6 @@ Relay-Attn 是 ComfyUI 协同加速节点包：轨迹缓存跳过整个去噪步
 | `moss_ditfastattn_window_sparse` | 稀疏 attention 预览 |
 | `h3_image_postcfg` | H3-Image LCM 6-step + Kitchen 速度预览；严格质量门未过 |
 | `qwen21_postcfg_strict_lossless` | Qwen 2.1 2K/25-step + PostCFG strict + Kitchen |
-| `h3_video_reblock_postcfg/warmup1_postcfg_solprogressive` | H3 Video 8 步主线：BlockSparse sol + SolProgressive + PostCFG + ChunkedQKVReuse（1A+1B） |
 
 模型前置：MOSS 示例需 MOSSImage R4、Qwen3.5 text encoder、Flux2 VAE；H3-Image 示例需 MiniMax H3 Image 模型、CLIP、VAE 与 Kitchen。
 
@@ -101,6 +100,7 @@ LPIPS ≤ 0.02
 | Qwen 2.1 4K / 25-step | PostCFG strict + Kitchen | 3.05× vs SDPA | 相对 Kitchen PASS / 相对 SDPA FAIL |
 
 详细参数、校准说明和负结果保存在本地开发文档，不随节点包分发。
+
 ## 致谢
 `lib/progressive_lift_sampler.py` 与 `core/progressive_lift.py` 的渐进分辨率采样核心改编自以下一手工作（见 `LICENSES/`）：
 - **Fresco**（CVPR 2026，MIT）— 渐进分辨率采样骨架、统一噪声场。`LICENSES/Fresco.txt`
