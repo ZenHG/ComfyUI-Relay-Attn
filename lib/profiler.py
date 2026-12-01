@@ -117,9 +117,17 @@ class StageProfiler:
 
     def _wrap_module(self, block, attr: str, bucket: str):
         sub = getattr(block, attr, None)
-        if sub is None or getattr(sub, "_relay_profiled", False):
+        if sub is None:
             return
-        profiler = self
+        # Re-entrancy: a second ``profile=True`` run in the same process must
+        # rebind the existing wrapper to the new profiler. Closing over
+        # ``self`` here would leave the wrapper writing into the first run's
+        # (already dumped) instance, which silently produced an all-zero
+        # profile on every re-run.
+        sub._relay_profiler = self
+        sub._relay_bucket = bucket
+        if getattr(sub, "_relay_profiled", False):
+            return
 
         # Decide CUDA vs CPU timing at CALL time from the actual input tensor:
         # H3 offloads params to CPU (20.97 GB > VRAM), so install-time param
@@ -127,18 +135,22 @@ class StageProfiler:
         sub._relay_profiled = True
         sub._relay_orig_forward = sub.forward
         sub.forward = types.MethodType(
-            lambda module, *a, **k: _timed_module_call(profiler, bucket, module, a, k),
+            lambda module, *a, **k: _timed_module_call(
+                module._relay_profiler, module._relay_bucket, module, a, k
+            ),
             sub,
         )
 
     def _wrap_block(self, block):
+        # Same re-entrancy contract as ``_wrap_module``.
+        block._relay_profiler = self
         if getattr(block, "_relay_block_profiled", False):
             return
         block._relay_block_profiled = True
         block._relay_orig_forward = block.forward
-        profiler = self
 
         def block_forward(module, *args, **kwargs):
+            profiler = module._relay_profiler
             # args: (x, t_emb, mod_segments, rope_freqs, transformer_options, ...)
             options = kwargs.get("transformer_options")
             if options is None and len(args) >= 5:

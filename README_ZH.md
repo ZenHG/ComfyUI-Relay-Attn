@@ -32,6 +32,7 @@ Relay-Attn 是 ComfyUI 协同加速节点包：轨迹缓存跳过整个去噪步
 | `moss_ditfastattn_window_sparse` | 稀疏 attention 预览 |
 | `h3_image_postcfg` | H3-Image LCM 6-step + Kitchen 速度预览；严格质量门未过 |
 | `qwen21_postcfg_strict_lossless` | Qwen 2.1 2K/25-step + PostCFG strict + Kitchen |
+| `h3_video_reblock_postcfg/warmup1_postcfg_solprogressive` | H3 Video 8 步主线：BlockSparse sol + SolProgressive + PostCFG + ChunkedQKVReuse（1A+1B） |
 
 模型前置：MOSS 示例需 MOSSImage R4、Qwen3.5 text encoder、Flux2 VAE；H3-Image 示例需 MiniMax H3 Image 模型、CLIP、VAE 与 Kitchen。
 
@@ -47,6 +48,8 @@ Relay-Attn 是 ComfyUI 协同加速节点包：轨迹缓存跳过整个去噪步
 | 节点 | 作用 |
 |---|---|
 | `PostCFGCachePatch` | PREDICT_NOISE 合并后二阶轨迹缓存 |
+| `ChunkedQKVReusePatch` | 复用 chunked 稀疏注意力的 QKV cast/LoRA/requant，并跨分辨率播种统计量 |
+| `ChunkedQKVReuseStats` | cast 命中 / 跨分辨率命中计数 |
 | `DiTFastAttnPatch` | dense/approximate 后端 + 残差窗口调度 |
 | `PostCFGCacheStats` | computed/skipped 步数统计 |
 | `RelayAttnStats` | exact/approximate/probe/fallback 计数 |
@@ -80,6 +83,7 @@ LPIPS ≤ 0.02
 - H3-Image 4K：Kitchen 1.11×、FA4 0.83×；Kitchen+PostCFG 1.55×，Sol/Sparge+PostCFG 1.46–1.50× / 1.39–1.44×，但严格质量均 FAIL。
 - Qwen 2.1：4-step LoRA 配方下 Kitchen 相对 SDPA 1.50×，我们的节点增量很小；25-step/无 LoRA 下 PostCFG strict + Kitchen 相对 SDPA 在 2K 达 2.41×、4K 达 3.05×，**相对 Kitchen 过严格门，相对 SDPA 不过门**（Kitchen 本身改像素）。fast 档仅 preview。
 - ProgressiveLift、M2A/Reblock/Anchor/StaticKV 等研究节点为 `DEV_ONLY + EXPERIMENTAL`。
+- `ChunkedQKVReusePatch` **自 2026-12-01 起不再属于研究节点**：它在单次 block 调用内复用 ComfyUI 自己的 chunked `qkv_proj` cast 结果，不改权重、不改 ComfyUI 源码、额外常驻显存 0 MB。凡是「走 ComfyUI 原生 `BlockSparseAttention` chunked producer + 动态显存 + 带 LoRA」的长序列视频模型都能吃到。
 - H3-Image seed sweep 复用同一 conditioning 分支，避免重复 VL 编码；`--cache-none` 只用于基准。
 
 ### 加速倍率
@@ -93,6 +97,13 @@ LPIPS ≤ 0.02
 | H3-Image 4K / 6-step | Sparge + PostCFG | 1.39–1.44× | FAIL |
 | H3-Image 4K / 6-step | Kitchen + PostCFG | 1.55× | FAIL |
 | Qwen 2.1 2K / 25-step | PostCFG strict + Kitchen | 2.41× vs SDPA | 相对 Kitchen PASS / 相对 SDPA FAIL |
+| H3 Video 1504×832 / 8-step | ChunkedQKVReusePatch（1A+1B），稳态 | 1.20×（115.0 → 95.4s） | 同种子 SSIM 0.93–0.97，落在基线噪声地板内 |
 | Qwen 2.1 4K / 25-step | PostCFG strict + Kitchen | 3.05× vs SDPA | 相对 Kitchen PASS / 相对 SDPA FAIL |
 
 详细参数、校准说明和负结果保存在本地开发文档，不随节点包分发。
+## 致谢
+`lib/progressive_lift_sampler.py` 与 `core/progressive_lift.py` 的渐进分辨率采样核心改编自以下一手工作（见 `LICENSES/`）：
+- **Fresco**（CVPR 2026，MIT）— 渐进分辨率采样骨架、统一噪声场。`LICENSES/Fresco.txt`
+- **DeCo**（CVPR 2026 Highlight，Apache-2.0）— 频率解耦 lift。`LICENSES/DeCo.txt`
+- **DemoFusion**（CVPR 2024，MIT）— 渐进上采样 / artifact 感知混合概念。
+- **SDXL Hires fix**（Stability AI，MIT）— VAE 像素锚点往返校正。

@@ -31,6 +31,11 @@ try:
     from .core.progressive_lift import ProgressiveLiftConfig
     from .lib.progressive_lift_sampler import install_resolution_gated_attention_patch, run_progressive_lift_sampling
     from .lib.lcm_progressive_sampler import sample_lcm_progressive
+    from .lib.chunked_qkv_reuse import (
+        CHUNKED_QKV_REUSE_RUNTIME_KEY,
+        ChunkedQKVReusePatcher,
+        ChunkedQKVReuseStats as ChunkedQKVReuseRuntimeStats,
+    )
 except ImportError:  # standalone source-tree tests
     from adapters import RUNTIME_KEY as STATIC_KV_RUNTIME_KEY
     from adapters import adapter_names, get_model_adapter
@@ -55,6 +60,11 @@ except ImportError:  # standalone source-tree tests
     from core.progressive_lift import ProgressiveLiftConfig
     from lib.progressive_lift_sampler import install_resolution_gated_attention_patch, run_progressive_lift_sampling
     from lib.lcm_progressive_sampler import sample_lcm_progressive
+    from lib.chunked_qkv_reuse import (
+        CHUNKED_QKV_REUSE_RUNTIME_KEY,
+        ChunkedQKVReusePatcher,
+        ChunkedQKVReuseStats as ChunkedQKVReuseRuntimeStats,
+    )
 
 RUNTIME_KEY = "relay_attn_runtime"
 PROFILE_RUNTIME_KEY = "relay_attn_profile"
@@ -1016,23 +1026,71 @@ class PostCFGCacheStats:
             "optional": {"after_sampling": ("LATENT",)},
         }
 
-    RETURN_TYPES = ("INT", "INT", "INT", "FLOAT", "STRING")
+    RETURN_TYPES = ("INT", "INT", "INT", "FLOAT", "FLOAT", "STRING")
     FUNCTION = "read"
     CATEGORY = "model_patches/acceleration"
 
     def read(self, model, reset, after_sampling=None):
         st = model.model_options.get(POST_CFG_CACHE_RUNTIME_KEY)
         if st is None:
-            return (0, 0, 0, 1.0, "no_runtime")
+            return (0, 0, 0, 1.0, 1.0, "no_runtime")
         summary = (
             f"computed={st.steps_computed}/{st.steps_seen} skipped={st.steps_skipped} "
             f"pass_thru={st.passthrough_calls} theo_dit_x={st.theoretical_dit_speedup:.2f}x "
+            f"weighted_x={st.weighted_dit_speedup:.2f}x "
             f"skipped_steps={list(st.skipped_step_indices)}"
         )
-        vals = (st.steps_computed, st.steps_seen, st.steps_skipped, st.theoretical_dit_speedup, summary)
+        vals = (st.steps_computed, st.steps_seen, st.steps_skipped, st.theoretical_dit_speedup, st.weighted_dit_speedup, summary)
         if reset:
             st.reset()
         return vals
+
+
+class ChunkedQKVReusePatch:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "model": ("MODEL",),
+                "reuse_qkv_cast": ("BOOLEAN", {"default": True}),
+                "reuse_cross_res_stats": ("BOOLEAN", {"default": True}),
+                "log_diagnostics": ("BOOLEAN", {"default": True}),
+            }
+        }
+
+    RETURN_TYPES = ("MODEL",)
+    FUNCTION = "patch"
+    CATEGORY = "model_patches/acceleration"
+    DESCRIPTION = (
+        "Reuses single-block qkv_proj cast/LoRA/requant results across chunked "
+        "sparse attention slices and seeds cross-resolution (kmean, vscale) stats."
+    )
+
+    def patch(self, model, reuse_qkv_cast, reuse_cross_res_stats, log_diagnostics):
+        patcher = ChunkedQKVReusePatcher(
+            reuse_qkv_cast=bool(reuse_qkv_cast),
+            reuse_cross_res_stats=bool(reuse_cross_res_stats),
+            log_diagnostics=bool(log_diagnostics),
+        )
+        return (patcher.patch(model),)
+
+
+class ChunkedQKVReuseStats:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"model": ("MODEL",)}}
+
+    RETURN_TYPES = ("STRING",)
+    RETURN_NAMES = ("summary",)
+    FUNCTION = "summarize"
+    CATEGORY = "model_patches/acceleration"
+
+    def summarize(self, model):
+        st = (model.model_options or {}).get(CHUNKED_QKV_REUSE_RUNTIME_KEY)
+        if not isinstance(st, ChunkedQKVReuseRuntimeStats):
+            return ("no_runtime",)
+        return (st.format_summary(),)
+
 
 class ProgressiveLiftSampler:
     @classmethod
@@ -1203,6 +1261,8 @@ NODE_CLASS_MAPPINGS = {
     "ResolutionGatedAttentionPatch": ResolutionGatedAttentionPatch,
     "PostCFGCachePatch": PostCFGCachePatch,
     "PostCFGCacheStats": PostCFGCacheStats,
+    "ChunkedQKVReusePatch": ChunkedQKVReusePatch,
+    "ChunkedQKVReuseStats": ChunkedQKVReuseStats,
     "DiTFastAttnPatch": DiTFastAttnPatch,
     "ContextWindowPatch": ContextWindowPatch,
     "ContextWindowStats": ContextWindowStats,
@@ -1224,6 +1284,8 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "ResolutionGatedAttentionPatch": "Resolution-Gated Attention (Stage2 fast)",
     "PostCFGCachePatch": "Post-CFG 2nd-Order Cache (MOSS target)",
     "PostCFGCacheStats": "Post-CFG Cache Stats",
+    "ChunkedQKVReusePatch": "Relay-Attn Chunked QKV Reuse (Fix 1A/1B)",
+    "ChunkedQKVReuseStats": "Relay-Attn Chunked QKV Reuse Stats",
     "DiTFastAttnPatch": "Relay-Attn · Residual Cache",
     "ContextWindowPatch": "Relay-Attn Context Windows",
     "ContextWindowStats": "Relay-Attn Context Window Stats",

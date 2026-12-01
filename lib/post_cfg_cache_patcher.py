@@ -134,17 +134,30 @@ class PostCFGCachePatcher:
 
         out_ch = self._output_channels if self._output_channels is not None else int(x_raw.shape[1])
         x_ch = x_raw[:, :out_ch]
+        self.stats.step_cost_total += float(x_ch.numel())
 
-        if (
-            self.policy.in_active_window(step_idx, total_steps, is_continuation=self._is_continuation)
-            and self.forecaster.matches_shape(tuple(x_ch.shape))
-        ):
+        in_window = self.policy.in_active_window(
+            step_idx, total_steps, is_continuation=self._is_continuation
+        )
+        if in_window and self.forecaster.matches_shape(tuple(x_ch.shape)):
             should_skip, projected = self.gate.check_skip_cold(
                 x_ch,
                 reuse_threshold=self.policy.reuse_threshold,
                 max_consecutive_skips=self.policy.max_consecutive_skips,
             )
             self.stats.last_projected_rate = projected
+            if self.log_diagnostics:
+                in_ch = self.gate.last_input_change
+                rel = self.gate.relative_rate
+                print(
+                    f"[PostCFGCache] gate | step={step_idx}/{total_steps} sigma={sigma_val:.4f} "
+                    f"in_change={'n/a' if in_ch is None else f'{in_ch:.5f}'} "
+                    f"rel_rate={'n/a' if rel is None else f'{rel:.4f}'} "
+                    f"proj={projected:.4f} thr={self.policy.reuse_threshold:.4f} "
+                    f"consec={self.gate.consecutive_skips}/{self.policy.max_consecutive_skips} "
+                    f"-> {'SKIP' if should_skip else 'COMPUTE'}",
+                    flush=True,
+                )
             if should_skip:
                 pred = self.forecaster.predict(sigma_val, x_ch)
                 self.stats.steps_skipped += 1
@@ -152,6 +165,12 @@ class PostCFGCachePatcher:
                 self.stats.skipped_step_indices = tuple(self._skipped_list)
                 self.stats.last_action = f"skip_step_{step_idx}"
                 return pred
+        elif in_window and self.log_diagnostics:
+            print(
+                f"[PostCFGCache] gate | step={step_idx}/{total_steps} sigma={sigma_val:.4f} "
+                f"-> shape_not_ready (forecaster history empty or shape changed)",
+                flush=True,
+            )
 
         output = executor(*args, **kwargs)
         if not torch.is_tensor(output):
@@ -166,6 +185,7 @@ class PostCFGCachePatcher:
         self.gate.record_computed_cold(x_ch, output)
         self.forecaster.push(sigma_val, x_ch, output)
         self.stats.steps_computed += 1
+        self.stats.step_cost_computed += float(x_ch.numel())
         self.stats.last_action = f"compute_step_{step_idx}"
         return output
 
@@ -185,7 +205,8 @@ class PostCFGCachePatcher:
                     st = self.stats
                     print(
                         f"[PostCFGCache] done | computed={st.steps_computed}/{st.steps_seen} "
-                        f"skipped={st.steps_skipped} ({st.theoretical_dit_speedup:.2f}x theo DiT) "
+                        f"skipped={st.steps_skipped} ({st.theoretical_dit_speedup:.2f}x theo DiT / "
+                        f"{st.weighted_dit_speedup:.2f}x weighted) "
                         f"skipped_steps={list(st.skipped_step_indices)}",
                         flush=True,
                     )

@@ -32,6 +32,7 @@ Relay-Attn is a ComfyUI acceleration pack with two orthogonal axes: trajectory c
 | `moss_ditfastattn_window_sparse` | Sparse-attention preview |
 | `h3_image_postcfg` | H3-Image LCM 6-step + Kitchen speed preview; strict quality gate not passed |
 | `qwen21_postcfg_strict_lossless` | Qwen 2.1 2K/25-step + PostCFG strict + Kitchen |
+| `h3_video_reblock_postcfg/warmup1_postcfg_solprogressive` | H3 Video 8-step mainline: BlockSparse sol + SolProgressive + PostCFG + ChunkedQKVReuse (1A+1B) |
 
 Model prerequisites: MOSS examples need MOSSImage R4, Qwen3.5 text encoder, and Flux2 VAE. H3-Image examples need the MiniMax H3 Image model, CLIP, VAE, and Kitchen.
 
@@ -47,6 +48,8 @@ Model prerequisites: MOSS examples need MOSSImage R4, Qwen3.5 text encoder, and 
 | Node | Role |
 |---|---|
 | `PostCFGCachePatch` | Second-order trajectory cache after PREDICT_NOISE merging |
+| `ChunkedQKVReusePatch` | Reuses chunked sparse-attention QKV cast/LoRA/requant across producer slices and seeds cross-resolution stats |
+| `ChunkedQKVReuseStats` | Cast-hit / cross-resolution-hit counters |
 | `DiTFastAttnPatch` | Dense/approximate attention backends plus residual-window scheduling |
 | `PostCFGCacheStats` | Computed/skipped step counters |
 | `RelayAttnStats` | Exact/approximate/probe/fallback counters |
@@ -80,6 +83,7 @@ Runtime probes are intermediate error gates; they do not replace final same-seed
 - H3-Image 4K: Kitchen 1.11×, FA4 0.83×. Kitchen+PostCFG reaches 1.55× and Sol/Sparge+PostCFG reach 1.46–1.50× / 1.39–1.44×, but all fail the strict quality gate.
 - Qwen 2.1: on the 4-step LoRA recipe, Kitchen is 1.50× vs SDPA and our nodes add little. On a 25-step/no-LoRA recipe, PostCFG strict + Kitchen reaches 2.41× at 2K and 3.05× at 4K vs SDPA; it passes the strict gate **vs Kitchen** but not **vs SDPA**, because Kitchen itself changes pixels. Fast preset is preview-only.
 - ProgressiveLift, M2A/Reblock/Anchor/StaticKV, and related research nodes are `DEV_ONLY + EXPERIMENTAL`.
+- `ChunkedQKVReusePatch` is **not** research-gated as of 2026-12-01: it reuses ComfyUI's own chunked `qkv_proj` cast result within one block call, changes no weights and no ComfyUI source, and adds 0 MB resident VRAM. It pays off for any long-sequence video model that runs ComfyUI's native `BlockSparseAttention` chunked producer under dynamic VRAM loading with LoRA applied.
 - H3-Image seed sweeps should reuse one conditioning branch to avoid repeated VL encoding; use `--cache-none` only for benchmarks.
 
 ### Speedups
@@ -93,6 +97,13 @@ Runtime probes are intermediate error gates; they do not replace final same-seed
 | H3-Image 4K / 6-step | Sparge + PostCFG | 1.39–1.44× | FAIL |
 | H3-Image 4K / 6-step | Kitchen + PostCFG | 1.55× | FAIL |
 | Qwen 2.1 2K / 25-step | PostCFG strict + Kitchen | 2.41× vs SDPA | PASS vs Kitchen / FAIL vs SDPA |
+| H3 Video 1504×832 / 8-step | ChunkedQKVReusePatch (1A+1B), steady state | 1.20× (115.0 → 95.4s) | same-seed SSIM 0.93–0.97, within baseline noise floor |
 | Qwen 2.1 4K / 25-step | PostCFG strict + Kitchen | 3.05× vs SDPA | PASS vs Kitchen / FAIL vs SDPA |
 
 Detailed parameters, calibration notes, and negative results are kept in local development documents and are not shipped with the node package.
+## Acknowledgments
+Progressive-resolution sampling core in `lib/progressive_lift_sampler.py` and `core/progressive_lift.py` is adapted from the following first-hand works (see `LICENSES/`):
+- **Fresco** (CVPR 2026, MIT) — progressive-resolution sampling骨架, unified noise field. `LICENSES/Fresco.txt`
+- **DeCo** (CVPR 2026 Highlight, Apache-2.0) — frequency-decoupled lift. `LICENSES/DeCo.txt`
+- **DemoFusion** (CVPR 2024, MIT) — progressive upscaling / artifact-aware blending concept.
+- **SDXL Hires fix** (Stability AI, MIT) — VAE pixel-anchor roundtrip correction.

@@ -287,6 +287,8 @@ class PostCFGCacheStats:
     steps_computed: int = 0
     steps_skipped: int = 0
     passthrough_calls: int = 0
+    step_cost_total: float = 0.0
+    step_cost_computed: float = 0.0
     last_action: str = ""
     last_projected_rate: float = 0.0
     skipped_step_indices: tuple[int, ...] = ()
@@ -295,11 +297,17 @@ class PostCFGCacheStats:
     def theoretical_dit_speedup(self) -> float:
         return (self.steps_seen / self.steps_computed) if self.steps_computed > 0 else 1.0
 
+    @property
+    def weighted_dit_speedup(self) -> float:
+        return (self.step_cost_total / self.step_cost_computed) if self.step_cost_computed > 0 else 1.0
+
     def reset(self) -> None:
         self.steps_seen = 0
         self.steps_computed = 0
         self.steps_skipped = 0
         self.passthrough_calls = 0
+        self.step_cost_total = 0.0
+        self.step_cost_computed = 0.0
         self.last_action = ""
         self.last_projected_rate = 0.0
         self.skipped_step_indices = ()
